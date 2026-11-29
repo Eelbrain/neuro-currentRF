@@ -4,6 +4,7 @@
 import logging
 import pickle
 
+from eelbrain import VolumeSourceSpace
 from eelbrain.testing import assert_dataobj_equal
 import numpy as np
 import pytest
@@ -61,6 +62,30 @@ def test_volume_basis(volume, stride):
     assert np.abs(dense - phi.toarray()).max() < 1e-6
     # no atom extends across the midline
     assert (positions[phi.row, 0] * positions[basis.centers[phi.col], 0] > 0).all()
+
+
+def test_volume_basis_scaled_mri(volume, tmp_path):
+    # a scaled MRI (e.g., fsaverage scaled with mne coreg) keeps the grid and vertex numbers of its source space,
+    # but the grid spacing is the grade times each axis' scale factor
+    scale = np.array([1.1, 0.9, 1.05])
+    src = volume.get_source_space()
+    src[0]['rr'] = src[0]['rr'] * scale
+    (tmp_path / 'scaled' / 'bem').mkdir(parents=True)
+    src.save(tmp_path / 'scaled' / 'bem' / f'scaled-{volume.src}-src.fif')
+    scaled = VolumeSourceSpace(volume.vertices[0], 'scaled', volume.src, tmp_path, adjacency='none')
+    np.testing.assert_allclose(scaled.coordinates, volume.coordinates * scale)
+
+    std = 0.006
+    for stride in (1, 2):
+        basis = SourceBasis.from_source(scaled, std, stride)
+        reference = SourceBasis.from_source(volume, std, stride)
+        # the same grid points are centers
+        np.testing.assert_array_equal(basis.centers, reference.centers)
+        # but the kernel is in the scaled distances
+        phi = basis.basis.tocoo()
+        positions = scaled.coordinates
+        distance = np.linalg.norm(positions[phi.row] - positions[basis.centers[phi.col]], axis=1)
+        np.testing.assert_allclose(phi.data, np.exp(-distance ** 2 / (2 * std ** 2)))
 
 
 def test_surface_basis(surface):

@@ -203,14 +203,13 @@ def _volume_distances(
     """Atom centers and source-to-center distances within ``radius``, for a volume source space.
 
     The distances are explicit for every pair within ``radius``, including the 0
-    of each atom's center. The grid indices of the sources are recovered from their positions and the
-    grid spacing (the source space's grade, in mm).
+    of each atom's center. The grid indices of the sources are recovered from their vertex numbers and
+    the grid shape of the MNE source space, not from their positions, so that the grid spacing does not
+    need to match the source space's grade (e.g., in a scaled MRI, the spacing is the grade times the
+    scale factor of each axis).
     """
     positions = source.coordinates
-    grid = (positions - positions.min(0)) / (source.grade / 1000)
-    index = np.round(grid).astype(np.int64)
-    if np.abs(grid - index).max() > 1e-3:
-        raise ValueError(f"{source=}: source positions do not lie on a regular grid with {source.grade} mm spacing")
+    index = _grid_index(source)
     centers = np.flatnonzero((index % stride == 0).all(1))
     if len(centers) == 0:
         raise ValueError(f"{stride=}: too coarse for {source}, which leaves no atom centers")
@@ -222,6 +221,20 @@ def _volume_distances(
     rows, cols = rows[keep], cols[keep]
     distances = np.linalg.norm(positions[rows] - positions[centers[cols]], axis=1)
     return centers, sparse.coo_array((distances, (rows, cols)), shape=(len(positions), len(centers)))
+
+
+def _grid_index(source: VolumeSourceSpace) -> np.ndarray:
+    """(x, y, z) grid index of each source, relative to the smallest index in each axis.
+
+    MNE numbers the vertices of a volume grid with x varying fastest, then y, then z.
+    """
+    ss = source.get_source_space()[0]  # like VolumeSourceSpace.coordinates
+    shape = ss.get('shape')
+    if shape is None:
+        raise ValueError(f"{source=}: the MNE source space does not store its grid shape")
+    z, y, x = np.unravel_index(source.vertices[0], tuple(shape)[::-1])
+    index = np.column_stack([x, y, z]).astype(np.int64)
+    return index - index.min(0)
 
 
 def _surface_distances(
