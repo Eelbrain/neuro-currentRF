@@ -53,6 +53,7 @@ def fit_ncrf(
         source_basis_std: float | None = None,
         source_basis_stride: int = 1,
         source_basis_scaling: ScalingArg = None,
+        compute_explained_variance: bool = False,
 ) -> NCRFFit:
     r"""One shot function for cortical TRF localization.
 
@@ -147,6 +148,8 @@ def fit_ncrf(
         ``source_basis_std`` is in meters of the template brain (see
         :meth:`~ncrf.SourceBasis.from_source`); only valid with
         ``source_basis_std``.
+    compute_explained_variance
+        Compute explained variance by source/voxel.
 
     Returns
     -------
@@ -261,5 +264,5 @@ def fit_ncrf(
         solver,
         cv=CrossValidation(n_splits, n_workers),
         verbose=verbose,
-        compute_explained_variance=True,
+        compute_explained_variance=compute_explained_variance,
     )
