@@ -21,6 +21,9 @@ New features
   :attr:`ncrf.NCRF.theta` and :attr:`ncrf.ChampLassoFit.gamma` are over the
   atoms, whereas :attr:`ncrf.NCRF.h` and the source-wise explained variance
   remain over the sources.
+  For an MRI scaled from a template brain, ``source_basis_scaling`` measures
+  distances in the template, so that the basis is the same for all MRIs scaled
+  from one template.
 
 Bug fixes
 ^^^^^^^^^

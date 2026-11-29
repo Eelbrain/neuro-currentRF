@@ -21,7 +21,7 @@ from ._crossvalidation import CrossValidation
 from ._data import RegressionData
 from ._model import NCRFEstimator, NCRFFit
 from ._solvers import ChampLasso, Solver
-from ._source_basis import SourceBasis
+from ._source_basis import ScalingArg, SourceBasis
 from ._typing import MuArg, NoiseArg, ScaleArg
 
 
@@ -52,6 +52,7 @@ def fit_ncrf(
         solver: Solver | None = None,
         source_basis_std: float | None = None,
         source_basis_stride: int = 1,
+        source_basis_scaling: ScalingArg = None,
 ) -> NCRFFit:
     r"""One shot function for cortical TRF localization.
 
@@ -140,6 +141,12 @@ def fit_ncrf(
         Spacing between neighboring source basis atoms, in grid steps (see
         :meth:`~ncrf.SourceBasis.from_source`); only valid with
         ``source_basis_std``.
+    source_basis_scaling
+        For an MRI that is a scaled template brain (e.g., fsaverage scaled with
+        :func:`mne.scale_mri`), its scale factor(s), so that
+        ``source_basis_std`` is in meters of the template brain (see
+        :meth:`~ncrf.SourceBasis.from_source`); only valid with
+        ``source_basis_std``.
 
     Returns
     -------
@@ -192,6 +199,8 @@ def fit_ncrf(
     """
     if source_basis_std is None and source_basis_stride != 1:
         raise ValueError(f"{source_basis_stride=} without source_basis_std: the stride only applies to a source basis")
+    if source_basis_std is None and source_basis_scaling is not None:
+        raise ValueError(f"{source_basis_scaling=} without source_basis_std: the scaling only applies to a source basis")
 
     # make meg/stim representation uniform:
     meg_trials = []  # [trial_1, trial_2, ...]
@@ -242,7 +251,7 @@ def fit_ncrf(
     if source_basis_std is None:
         source_basis = None
     else:
-        source_basis = SourceBasis.from_source(lead_field.get_dim('source'), source_basis_std, source_basis_stride)
+        source_basis = SourceBasis.from_source(lead_field.get_dim('source'), source_basis_std, source_basis_stride, source_basis_scaling)
     estimator = NCRFEstimator.from_lead_field(lead_field, noise, source_basis)
     if solver is None:
         solver = ChampLasso(mu=mu, n_iter=n_iter, n_iterc=n_iterc, n_iterf=n_iterf, tol=tol, use_es=use_ES)

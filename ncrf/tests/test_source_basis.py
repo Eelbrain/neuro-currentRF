@@ -4,7 +4,7 @@
 import logging
 import pickle
 
-from eelbrain import VolumeSourceSpace
+from eelbrain import SourceSpace, VolumeSourceSpace
 from eelbrain.testing import assert_dataobj_equal
 import numpy as np
 import pytest
@@ -64,28 +64,77 @@ def test_volume_basis(volume, stride):
     assert (positions[phi.row, 0] * positions[basis.centers[phi.col], 0] > 0).all()
 
 
+#: non-uniform scale factors of a scaled MRI
+SCALING = np.array([1.1, 0.9, 1.05])
+
+
+def _assert_same_basis(basis, reference):
+    np.testing.assert_array_equal(basis.centers, reference.centers)
+    # up to the truncation of the kernel, since MNE stores positions in single precision
+    assert abs(basis.basis - reference.basis).max() < 1e-6
+
+
 def test_volume_basis_scaled_mri(volume, tmp_path):
     # a scaled MRI (e.g., fsaverage scaled with mne coreg) keeps the grid and vertex numbers of its source space,
     # but the grid spacing is the grade times each axis' scale factor
-    scale = np.array([1.1, 0.9, 1.05])
     src = volume.get_source_space()
-    src[0]['rr'] = src[0]['rr'] * scale
+    src[0]['rr'] = src[0]['rr'] * SCALING
     (tmp_path / 'scaled' / 'bem').mkdir(parents=True)
     src.save(tmp_path / 'scaled' / 'bem' / f'scaled-{volume.src}-src.fif')
     scaled = VolumeSourceSpace(volume.vertices[0], 'scaled', volume.src, tmp_path, adjacency='none')
-    np.testing.assert_allclose(scaled.coordinates, volume.coordinates * scale)
+    np.testing.assert_allclose(scaled.coordinates, volume.coordinates * SCALING)
 
     std = 0.006
     for stride in (1, 2):
-        basis = SourceBasis.from_source(scaled, std, stride)
         reference = SourceBasis.from_source(volume, std, stride)
-        # the same grid points are centers
+        # without scaling: the same grid points are centers, but the kernel is in the scaled distances
+        basis = SourceBasis.from_source(scaled, std, stride)
         np.testing.assert_array_equal(basis.centers, reference.centers)
-        # but the kernel is in the scaled distances
+        assert basis.scaling is None
         phi = basis.basis.tocoo()
         positions = scaled.coordinates
         distance = np.linalg.norm(positions[phi.row] - positions[basis.centers[phi.col]], axis=1)
         np.testing.assert_allclose(phi.data, np.exp(-distance ** 2 / (2 * std ** 2)))
+        # with scaling: distances in the template, i.e., the basis of the template
+        basis = SourceBasis.from_source(scaled, std, stride, SCALING)
+        _assert_same_basis(basis, reference)
+        np.testing.assert_array_equal(basis.scaling, SCALING)
+    assert repr(basis).endswith('scaling=(1.1, 0.9, 1.05)>')
+    # no scaling is the same as None
+    _assert_same_basis(SourceBasis.from_source(volume, std, 1, 1), SourceBasis.from_source(volume, std))
+
+
+def _scaled_surface(surface, scaling, dist):
+    """``surface`` of an MRI scaled from it by ``scaling``, the source space held in memory.
+
+    ``dist``: ``'scaled'`` scales the distances (as MNE does for uniform scaling), ``None`` removes them.
+    """
+    src = surface.get_source_space()
+    for ss in src:
+        ss['rr'] = ss['rr'] * scaling
+        if dist == 'scaled':
+            ss['dist'] = ss['dist'] * scaling[0]
+            ss['dist_limit'] = ss['dist_limit'] * scaling[0]
+        else:
+            ss['dist'] = ss['dist_limit'] = None
+    scaled = SourceSpace.from_mne_source_spaces(src, surface.src, surface.subjects_dir, parc=None)
+    return scaled, src
+
+
+def test_surface_basis_scaled_mri(surface):
+    std = 0.006
+    reference = SourceBasis.from_source(surface, std)
+    # uniform: the stored distances are scaled back
+    scaled, _ = _scaled_surface(surface, np.full(3, 1.08), 'scaled')
+    _assert_same_basis(SourceBasis.from_source(scaled, std, scaling=1.08), reference)
+    # distances up to 43.2 mm in the MRI are 40 mm in the template, less than 5.3 * 8 mm; the error is in MRI units
+    with pytest.raises(ValueError, match='only up to 43.2 mm'):
+        SourceBasis.from_source(scaled, 0.008, scaling=1.08)
+    # non-uniform: distances are recomputed on the template surface, without changing the source space
+    scaled, src = _scaled_surface(surface, SCALING, None)
+    _assert_same_basis(SourceBasis.from_source(scaled, std, scaling=SCALING), reference)
+    assert src[0]['dist'] is None
+    np.testing.assert_allclose(scaled.coordinates, surface.coordinates * SCALING)
 
 
 def test_surface_basis(surface):
@@ -132,11 +181,29 @@ def test_invalid(request, source, std, stride, error, match):
         SourceBasis.from_source(source, std, stride)
 
 
+@pytest.mark.parametrize('scaling', [0, -1.1, np.nan, np.inf, (1.1, 0.9), [[1.1, 0.9, 1.05]], 'auto', (1, 1, 0)])
+def test_invalid_scaling(volume, scaling):
+    with pytest.raises(ValueError, match='scaling='):
+        SourceBasis.from_source(volume, 0.006, scaling=scaling)
+
+
+def test_scaling_extent(volume):
+    # the extent is checked in the template, which is smaller than an MRI scaled up from it
+    extent = np.ptp(volume.coordinates, axis=0).max()
+    with pytest.raises(ValueError, match='larger than the source space'):
+        SourceBasis.from_source(volume, extent * 0.95, scaling=1.1)
+
+
 @pytest.mark.parametrize('stride', [0, 2])
 def test_fit_ncrf_rejects_stride_without_std(stride):
     # rejected before the inputs are looked at
     with pytest.raises(ValueError, match='without source_basis_std'):
         fit_ncrf(None, None, None, None, source_basis_stride=stride)
+
+
+def test_fit_ncrf_rejects_scaling_without_std():
+    with pytest.raises(ValueError, match='source_basis_scaling=1.1 without source_basis_std'):
+        fit_ncrf(None, None, None, None, source_basis_scaling=1.1)
 
 
 def test_spacing_warning(volume, caplog):

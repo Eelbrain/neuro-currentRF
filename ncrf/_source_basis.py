@@ -15,16 +15,20 @@ expanded back onto the sources with :meth:`~ncrf.ForwardModel.expand`.
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 import logging
 from math import log, sqrt
 
 from eelbrain import SourceSpace, VolumeSourceSpace
+import mne
 import numpy as np
 from scipy import sparse
 from scipy.spatial import cKDTree
 
 from ._typing import FloatArray, IndexArray
+
+ScalingArg = float | FloatArray | tuple[float, float, float] | None
 
 #: Support of the Gaussian kernel, in units of its standard deviation: atoms are
 #: truncated where the kernel drops below 1e-6 of its peak (about 5.3 std), which
@@ -56,12 +60,17 @@ class SourceBasis:
         :meth:`from_source`.
     centers
         Index of the source each atom is centered on.
+    scaling
+        Scale factors of the x, y and z axes from the template brain to the MRI
+        of the source space, as passed to :meth:`from_source`; ``None`` without
+        scaling.
     """
 
     basis: sparse.csr_array
     std: float
     stride: int
     centers: IndexArray
+    scaling: FloatArray | None = None
 
     @classmethod
     def from_source(
@@ -69,6 +78,7 @@ class SourceBasis:
             source: SourceSpace | VolumeSourceSpace,
             std: float,
             stride: int = 1,
+            scaling: ScalingArg = None,
     ) -> SourceBasis:
         """Construct the basis for a source space.
 
@@ -89,18 +99,28 @@ class SourceBasis:
 
             An atom never extends across hemispheres.
         std
-            Standard deviation of the Gaussian atoms in meters; at most the
-            extent of the source space.
+            Standard deviation of the Gaussian atoms in meters (of the template
+            brain with ``scaling``); at most the extent of the source space.
         stride
             Spacing between neighboring atom centers, in grid steps: with the
             default of ``1``, every source is an atom center, and larger values
             center atoms on every ``stride``-th grid point along each axis. Only
             ``1`` is supported for cortical surfaces.
+        scaling
+            For an MRI that is a scaled template brain (e.g., fsaverage scaled
+            with :func:`mne.scale_mri`), the scale factor, or the factors of
+            the x, y and z axes (``scale`` in the MRI's ``MRI scaling parameters.cfg``).
+            Distances are then measured in the template brain, so that ``std``
+            has the same meaning, and the basis is the same, for all MRIs scaled
+            from one template. By default (``None``), distances are measured in
+            the MRI of ``source``. For a cortical surface scaled non-uniformly,
+            the geodesic distances of the template surface are recomputed, which
+            can take a while; the source space file then needs none.
 
         Raises
         ------
         ValueError
-            If ``std`` or ``stride`` is invalid, ``std`` exceeds the extent of the
+            If ``std``, ``stride`` or ``scaling`` is invalid, ``std`` exceeds the extent of the
             source space (typically a value in millimeters rather than meters),
             or a surface source space lacks geodesic distances.
         NotImplementedError
@@ -112,27 +132,33 @@ class SourceBasis:
             raise ValueError(f"{stride=}: need an integer >= 1")
         if not isinstance(source, (SourceSpace, VolumeSourceSpace)):
             raise TypeError(f"{source=}: need a SourceSpace or VolumeSourceSpace")
+        scaling = _check_scaling(scaling)
+        # source positions in the template brain
+        positions = source.coordinates.astype(np.float64)  # MNE stores single precision
+        if scaling is not None:
+            positions /= scaling
         # Atoms wider than the source space are nearly constant over it, and their
         # support would cover all source pairs, so check before building them
-        extent = np.ptp(source.coordinates, axis=0).max()
+        extent = np.ptp(positions, axis=0).max()
         if std > extent:
             raise ValueError(f"{std=}: larger than the source space, which spans {extent * 1000:.0f} mm; std is in meters")
         radius = _SUPPORT * std
         if isinstance(source, VolumeSourceSpace):
-            centers, distances = _volume_distances(source, stride, radius)
+            centers, distances = _volume_distances(source, positions, stride, radius)
         elif isinstance(source, SourceSpace):
             if stride != 1:
                 raise NotImplementedError(f"{stride=} for a cortical surface source space: only stride=1 is supported")
-            centers, distances = _surface_distances(source, radius)
+            centers, distances = _surface_distances(source, scaling, radius)
         # distances hold an explicit 0 at each atom's center, so each atom peaks at 1 there
         basis = distances.copy()
         basis.data = np.exp(-basis.data ** 2 / (2 * std ** 2))
         _check_spacing(distances, centers, std)
-        return cls(basis=basis.tocsr(), std=float(std), stride=int(stride), centers=centers)
+        return cls(basis=basis.tocsr(), std=float(std), stride=int(stride), centers=centers, scaling=scaling)
 
     def __repr__(self) -> str:
         n_sources, n_atoms = self.basis.shape
-        return f'<{type(self).__name__}: {n_sources=}, {n_atoms=}, std={self.std:g}, stride={self.stride}>'
+        scaling = '' if self.scaling is None else f", scaling=({', '.join(f'{s:g}' for s in self.scaling)})"
+        return f'<{type(self).__name__}: {n_sources=}, {n_atoms=}, std={self.std:g}, stride={self.stride}{scaling}>'
 
     @property
     def n_sources(self) -> int:
@@ -195,20 +221,36 @@ class SourceBasis:
         return (other.basis != self.basis).nnz == 0
 
 
+def _check_scaling(scaling: ScalingArg) -> FloatArray | None:
+    """Scale factors of the x, y and z axes, or ``None``."""
+    if scaling is None:
+        return None
+    try:
+        factors = np.array(scaling, dtype=np.float64)
+    except (TypeError, ValueError):
+        factors = None
+    if factors is not None and factors.ndim == 0:
+        factors = np.repeat(factors, 3)
+    if factors is None or factors.shape != (3,) or not (np.isfinite(factors) & (factors > 0)).all():
+        raise ValueError(f"{scaling=}: need a positive, finite scale factor, or one for each of the x, y and z axes")
+    return factors
+
+
 def _volume_distances(
         source: VolumeSourceSpace,
+        positions: FloatArray,
         stride: int,
         radius: float,
 ) -> tuple[IndexArray, sparse.coo_array]:
     """Atom centers and source-to-center distances within ``radius``, for a volume source space.
 
-    The distances are explicit for every pair within ``radius``, including the 0
+    Distances are between ``positions``, the source positions in the brain the
+    basis is defined in. The distances are explicit for every pair within ``radius``, including the 0
     of each atom's center. The grid indices of the sources are recovered from their vertex numbers and
     the grid shape of the MNE source space, not from their positions, so that the grid spacing does not
     need to match the source space's grade (e.g., in a scaled MRI, the spacing is the grade times the
     scale factor of each axis).
     """
-    positions = source.coordinates
     index = _grid_index(source)
     centers = np.flatnonzero((index % stride == 0).all(1))
     if len(centers) == 0:
@@ -239,22 +281,37 @@ def _grid_index(source: VolumeSourceSpace) -> np.ndarray:
 
 def _surface_distances(
         source: SourceSpace,
+        scaling: FloatArray | None,
         radius: float,
 ) -> tuple[IndexArray, sparse.coo_array]:
     """Atom centers (all sources) and geodesic source-to-source distances within ``radius``, for a cortical surface.
 
-    The distances are explicit for every pair within ``radius``, including the 0
-    of each atom's center, which MNE does not store.
+    Distances are in the template brain with ``scaling``. The distances are
+    explicit for every pair within ``radius``, including the 0 of each atom's
+    center, which MNE does not store.
     """
+    sss = source.get_source_space()
+    # uniform scaling scales all distances alike
+    factor = 1. if scaling is None else float(scaling[0])
+    if scaling is not None and np.ptp(scaling) > 0:
+        # Non-uniform scaling changes geodesic distances by direction-dependent
+        # factors, so recompute them on the template surface, the MRI's surface
+        # scaled back (on a copy: eelbrain may hold the source space in memory)
+        sss = copy.deepcopy(sss)
+        for ss in sss:
+            ss['rr'] = ss['rr'] / scaling
+        logging.getLogger(__name__).info(f"computing geodesic distances up to {radius * 1000:.3g} mm on the template surface")
+        mne.add_source_space_distances(sss, dist_limit=radius, verbose=False)
+        factor = 1.
     blocks = []
-    for vertices, ss in zip(source.vertices, source.get_source_space()):
+    for vertices, ss in zip(source.vertices, sss):
         if ss['dist'] is None:
-            raise ValueError(f"{source=}: the source space has no geodesic distances; add them with mne.add_source_space_distances(src, dist_limit={radius:.3g}) and save it")
-        dist_limit = float(np.squeeze(ss['dist_limit']))
+            raise ValueError(f"{source=}: the source space has no geodesic distances; add them with mne.add_source_space_distances(src, dist_limit={radius * factor:.3g}) and save it")
+        dist_limit = float(np.squeeze(ss['dist_limit'])) / factor
         # dist_limit is stored in single precision
         if dist_limit < radius * (1 - 1e-6):
-            raise ValueError(f"{source=}: geodesic distances only up to {dist_limit * 1000:g} mm, the basis needs them up to {radius * 1000:.3g} mm ({_SUPPORT:.2g} std); recompute them with mne.add_source_space_distances(src, dist_limit={radius:.3g})")
-        dist = sparse.csr_array(ss['dist'])[vertices][:, vertices].tocoo()
+            raise ValueError(f"{source=}: geodesic distances only up to {dist_limit * factor * 1000:g} mm, the basis needs them up to {radius * factor * 1000:.3g} mm ({_SUPPORT:.2g} std); recompute them with mne.add_source_space_distances(src, dist_limit={radius * factor:.3g})")
+        dist = (sparse.csr_array(ss['dist'])[vertices][:, vertices] / factor).tocoo()
         keep = (dist.data <= radius) & (dist.row != dist.col)
         diagonal = np.arange(len(vertices))
         rows = np.concatenate([dist.row[keep], diagonal])
