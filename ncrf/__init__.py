@@ -32,6 +32,12 @@ if __version__ is None:
         # Written by setuptools_scm when the package is built
         from ._version import __version__
     except ImportError:
-        # Source tree that has never been built
-        __version__ = '0.0.0'
+        # Editable install made without a version file, e.g. before it was introduced
+        from importlib.metadata import PackageNotFoundError, version
+        try:
+            __version__ = version('ncrf')
+        except PackageNotFoundError:
+            # Source tree that has never been built or installed
+            __version__ = '0.0.0'
+        del PackageNotFoundError, version
 del Path

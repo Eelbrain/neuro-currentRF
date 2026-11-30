@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import cached_property
-from importlib.metadata import version
 import time
 from typing import Any
 from collections.abc import Sequence
@@ -484,7 +483,8 @@ class NCRFEstimator:
 
         t_done = time.time()
         n_workers = cv.worker_processes() if cv_results else None
-        execution_context = NCRFExecutionContext.collect(t_start, t_done, n_workers, ncrf_version=version('ncrf'))
+        from . import __version__  # deferred: ncrf/__init__.py imports this module before defining __version__
+        execution_context = NCRFExecutionContext.collect(t_start, t_done, n_workers, ncrf_version=__version__)
         return NCRFFit(
             model,
             solver=solver,
