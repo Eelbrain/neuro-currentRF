@@ -618,8 +618,10 @@ class ChampLasso(Solver):
         Champagne iterations (Wipf et al., 2010, Eq. 17): ``'full'`` (unrestricted
         ``dc x dc`` matrices, CHAMP_M; the default), ``'diagonal'`` (diagonal
         matrices, CHAMP_D) or ``'scalar'`` (a multiple of the identity, CHAMP_S).
-        The restricted variants are cheaper per iteration but cannot represent
-        correlations between the orientation components of a source.
+        The restricted variants cannot represent correlations between the
+        orientation components of a source. After every update, sources with
+        ``trace(Gamma_i)`` below a relative tolerance of the largest are pruned
+        (set to zero), the same way for all three.
     """
 
     mu: MuArg = 'auto'

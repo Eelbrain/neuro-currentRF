@@ -9,6 +9,7 @@ from ncrf._linalg import (
     compute_gamma,
     compute_gamma_diagonal,
     compute_gamma_scalar,
+    prune_gamma,
 )
 
 
@@ -116,13 +117,55 @@ def test_compute_gamma_scalar_minimizes_cost(dc):
 
 
 def test_gamma_updates_agree_for_fixed_orientation():
-    """With dc = 1 the three parameterizations coincide."""
+    """With dc = 1 the three parameterizations coincide, also for relatively weak sources."""
     z, x = _random_sources(1, seed=2)
+    z[0] *= 1e-16  # trace(Z_0) far below _R_tol * max_j trace(Z_j)
 
     gamma = compute_gamma(z, x)
 
+    assert gamma[0, 0, 0] > 0
     np.testing.assert_allclose(compute_gamma_diagonal(z, x), gamma, rtol=1e-12)
     np.testing.assert_allclose(compute_gamma_scalar(z, x), gamma, rtol=1e-12)
+
+
+@pytest.mark.parametrize('update', [compute_gamma, compute_gamma_diagonal, compute_gamma_scalar])
+def test_gamma_update_tol(update):
+    """``tol``: per source on Z_i, globally (pruning) on Gamma_i."""
+    z0, x0 = _random_sources(3, seed=5)
+    z, x = z0.copy(), x0.copy()
+    z[0] *= 1e-16  # weak lead field (with matching X_i = Gamma_i L_i' y): same Gamma_0
+    x[0] *= 1e-8
+    x[1] *= 1e-6  # Gamma_1 ~1e-6 of the others
+    z[2] = 15 * np.diag([1.0, 1e-6, 1.0])  # orientation 1 weak relative to the same source
+
+    loose = update(z, x)
+    strict = update(z, x, tol=1e-3)
+
+    # default tol: the weak source is kept, and depends only on its own Z_i and X_i
+    np.testing.assert_allclose(loose[0], update(z0[:1], x0[:1])[0], rtol=1e-6)
+    np.testing.assert_allclose(loose[1:], update(z[1:], x[1:]))
+    # larger tol prunes Gamma_1, as prune_gamma does, and leaves unaffected sources alone
+    assert np.trace(loose[1]) > 0
+    np.testing.assert_array_equal(strict[1], 0)
+    np.testing.assert_array_equal(strict[3:], loose[3:])
+    # ... and drops the weak orientation of Z_2 (not applicable to an isotropic Gamma)
+    if update is not compute_gamma_scalar:
+        assert loose[2, 1, 1] > 0
+        np.testing.assert_allclose(strict[2, 1, :], 0, atol=1e-12)
+        np.testing.assert_allclose(strict[2, :, 1], 0, atol=1e-12)
+        assert strict[2, 0, 0] > 0 and strict[2, 2, 2] > 0
+
+
+def test_prune_gamma():
+    """Sources below the global relative tolerance are zeroed; the others are unchanged."""
+    gamma = np.stack([np.eye(3), 1e-15 * np.eye(3), 2 * np.eye(3), np.zeros((3, 3))])
+
+    pruned = prune_gamma(gamma)
+
+    np.testing.assert_array_equal(pruned[[0, 2]], gamma[[0, 2]])
+    np.testing.assert_array_equal(pruned[[1, 3]], 0)
+    np.testing.assert_array_equal(prune_gamma(np.zeros((2, 3, 3))), 0)
+    np.testing.assert_array_equal(prune_gamma(gamma, tol=1e-16), gamma)
 
 
 def test_restricted_gamma_updates_cost_ordering():
