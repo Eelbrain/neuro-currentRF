@@ -1,7 +1,8 @@
 [build-system]
 requires = [
     "setuptools >= 64.0.0",
-    ]
+    "setuptools_scm >= 8",
+]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -14,12 +15,12 @@ classifiers = [
   'Operating System :: Microsoft :: Windows',
   'Operating System :: Unix',
   'Programming Language :: Python :: 3 :: Only',
-  'Programming Language :: Python :: 3.10',
   'Programming Language :: Python :: 3.11',
   'Programming Language :: Python :: 3.12',
   'Programming Language :: Python :: 3.13',
 ]
 dependencies = [
+  'eelbrain>=0.43.0b3',
   'numpy>=1.23,<3',
 ]
 description='add-on module to eelbrain for neural current RF estimation'
@@ -33,12 +34,12 @@ license = 'MIT'
 license-files = ['LICENSE.txt']
 maintainers = [
   {email = 'proloyd94@gmail.com', name = 'Proloy Das'},
-  {name = 'Chrsitian Brodbeck'},
+  {name = 'Christian Brodbeck'},
 ]
 name = 'ncrf'
 readme = 'README.md'
-requires-python = '>=3.10'
-version = '0.5.0.dev0'
+requires-python = '>=3.11'
+dynamic = ["version"]
 
 [project.optional-dependencies]
 all = [
@@ -99,3 +100,6 @@ include-package-data = false
 
 [tool.setuptools.packages.find]
 include = ['ncrf*']
+
+[tool.setuptools_scm]
+version_file = "ncrf/_version.py"

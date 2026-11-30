@@ -49,6 +49,7 @@ def fit_ncrf(
         use_ES: bool = False,
         basis_std: float = 0.0085,
         solver: Solver | None = None,
+        compute_explained_variance: bool = False,
         gamma_update: str = 'full',
 ) -> NCRFFit:
     r"""One shot function for cortical TRF localization.
@@ -130,6 +131,8 @@ def fit_ncrf(
         ``gamma_update`` and the iteration arguments are ignored; configure them on
         the solver. ``n_splits`` and ``n_workers`` still configure the folds a
         searching solver is scored on.
+    compute_explained_variance
+        Compute explained variance by source/voxel.
     gamma_update
         Parameterization of the source covariances learned in the Champagne
         iterations: ``'full'`` (unrestricted, the default), ``'diagonal'`` or
@@ -242,5 +245,5 @@ def fit_ncrf(
         solver,
         cv=CrossValidation(n_splits, n_workers),
         verbose=verbose,
-        compute_explained_variance=True,
+        compute_explained_variance=compute_explained_variance,
     )

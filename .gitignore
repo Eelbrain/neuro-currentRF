@@ -3,6 +3,7 @@ docs/generated
 docs/auto_examples
 docs/sg_execution_times.rst
 ncrf.egg-info
+ncrf/_version.py
 fit_ncrf/*.log
 *.out
 *.so
@@ -10,6 +11,7 @@ fit_ncrf/*.pickled
 *egg-info
 .idea/
 build/
+dist/
 __pycache__/
 ncrf/__pycache__/
 ncrf-testing-data
