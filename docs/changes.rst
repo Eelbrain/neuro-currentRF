@@ -1,6 +1,32 @@
 Changes
 =======
 
+.. _changes-unreleased:
+
+Unreleased
+----------
+
+New features
+^^^^^^^^^^^^
+
+- The source covariances learned in the Champagne iterations can be restricted
+  to diagonal or isotropic matrices, following Eq. 17 of
+  :cite:t:`wipf2010robust`, with ``gamma_update='diagonal'`` or ``'scalar'`` on
+  :class:`~ncrf.ChampLasso` and :func:`~ncrf.fit_ncrf`. The default, ``'full'``,
+  is the unrestricted update.
+
+Behavior changes
+^^^^^^^^^^^^^^^^
+
+- **Champagne updates now prune negligible sources.** After every covariance
+  update, including the default ``gamma_update='full'``, a source whose
+  ``trace(Gamma_i)`` falls below a relative tolerance (about ``2e-14``) of the
+  largest across all sources is set to zero. Since a source's coefficients are
+  proportional to its covariance, a pruned source stays at zero for the rest of
+  the fit. Previously, the ``'full'`` update depended only on each source's own
+  lead field and coefficients. Fits in which a source's covariance falls this far
+  below the strongest one can differ from earlier versions.
+
 .. _changes-0-5:
 
 0.5
