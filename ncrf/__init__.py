@@ -33,11 +33,11 @@ if __version__ is None:
         from ._version import __version__
     except ImportError:
         # Editable install made without a version file, e.g. before it was introduced
-        from importlib.metadata import PackageNotFoundError, version
+        from importlib.metadata import version
         try:
             __version__ = version('ncrf')
-        except PackageNotFoundError:
+        except Exception:
             # Source tree that has never been built or installed
             __version__ = '0.0.0'
-        del PackageNotFoundError, version
+        del version
 del Path
