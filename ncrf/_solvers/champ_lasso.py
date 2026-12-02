@@ -363,6 +363,7 @@ class _ChampLassoState:
             data: RegressionData,
             history: ChampLassoHistory,
             verbose: bool = False,
+            init: SolverFit | None = None,
     ) -> None:
         """Run the alternating FASTA/Champagne optimization.
 
@@ -372,7 +373,16 @@ class _ChampLassoState:
         logger = logging.getLogger(__name__)
         mu = float(self.solver.mu)
         self._initialize(data)
-        if mu == 0.0:
+        warm = False
+        if init is not None:
+            if init.theta.shape != self.theta.shape:
+                logger.warning(f"init: shape {init.theta.shape} != {self.theta.shape}; starting from zeros")
+            elif not np.isfinite(init.theta).all():
+                logger.warning("init: coefficients are not finite; starting from zeros")
+            else:
+                self.theta = np.array(init.theta, dtype=np.float64)  # copy
+                warm = True
+        if mu == 0.0 or warm:
             self._solve(data, self.theta, n_iterc=_N_ITERC_WARM)
 
         if self.forward.space:
@@ -798,13 +808,14 @@ class ChampLasso(Solver):
             data: RegressionData,
             *,
             verbose: bool = False,
+            init: SolverFit | None = None,
     ) -> ChampLassoFit:
         """Estimate NCRF weights for one whitened dataset."""
         if not _is_number(self.mu):
             raise ValueError("ChampLasso.solve() requires a fixed numeric mu; use NCRFEstimator.fit() to resolve a grid or mu='auto'")
         history = ChampLassoHistory(frozenset(self.store))
         state = _ChampLassoState(self, forward)
-        state.run(data, history, verbose)
+        state.run(data, history, verbose, init)
         return ChampLassoFit(
             theta=state.theta,
             history=history,
