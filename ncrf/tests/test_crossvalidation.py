@@ -78,6 +78,12 @@ def test_make_folds():
     assert folds[0][1].blocks == [(0, 60, 80), (1, 60, 80), (2, 60, 80), (3, 60, 80)]
     assert folds[0][0].blocks == [(0, 4, 56), (1, 4, 56), (2, 4, 56), (3, 4, 56)]
     assert folds[1][1].blocks == [(0, 80, 100), (1, 80, 100), (2, 80, 100), (3, 80, 100)]
+    # the windows are rounded up to whole samples: 3 windows of ceil(0.33 * 96) = 32 samples leave no training data
+    with pytest.raises(ValueError, match="validate=0.33 with 3 folds: the validation windows, rounded up to whole samples, leave no training data"):
+        cv._fold_ranges(data, CrossValidation(3, validate=0.33))
+    # 3 windows of 31 samples leave 3 training samples, fewer than the gap
+    with pytest.raises(ValueError, match="no training data remains after removing 4 samples next to the held-out data; use fewer folds, a smaller validate"):
+        cv._fold_ranges(data, CrossValidation(3, validate=0.32))
     # an Eelbrain Splits object is used with its own partitioning scheme; the
     # gap also separates training data that follows the held-out data, but
     # does not extend across segment boundaries
@@ -212,6 +218,13 @@ def test_cross_validation_rejects_invalid_splits():
     for validate in (0, 1, 1.5):
         with pytest.raises(ValueError, match=f"validate={validate}: need a proportion"):
             CrossValidation(validate=validate)
+    # the windows of all folds have to leave training data before them
+    for splits, validate in ((3, 0.4), (2, 0.5)):
+        with pytest.raises(ValueError, match=f"validate={validate} with {splits} folds: the validation windows leave no training data"):
+            CrossValidation(splits, validate=validate)
+    with pytest.raises(ValueError, match="validate=0.05 with 20 folds"):
+        CrossValidation(20)
+    assert CrossValidation(19).validate == 0.05
     # true cross-validation with a test set is not implemented yet
     with pytest.raises(NotImplementedError, match="test set is not implemented"):
         CrossValidation(split_data(segments, partitions=3, test=1))

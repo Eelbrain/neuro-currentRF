@@ -93,6 +93,8 @@ class CrossValidation:
             object.__setattr__(self, 'validate', 0.05)  # frozen dataclass
         elif not 0 < self.validate < 1:
             raise ValueError(f"validate={self.validate!r}: need a proportion of the segment, between 0 and 1")
+        if splits * self.validate >= 1:
+            raise ValueError(f"validate={self.validate!r} with {splits} folds: the validation windows leave no training data before them; use fewer folds or a smaller validate")
 
     def worker_processes(self) -> int:
         """Number of worker processes, resolving ``n_workers=None`` from Eelbrain's setting."""
@@ -169,7 +171,11 @@ def _fold_ranges(data: RegressionData, cv: CrossValidation) -> list[tuple[np.nda
         # cut the windows from the samples the dataset covers, so that none falls in the cropped segment ends
         offsets = data.data.segments[:, 0]
         covered = np.array([(offsets[i] + start, offsets[i] + stop) for i, start, stop in data.blocks])
-        splits = split_data(covered, tstep=data.data.time.tstep, partitions=cv.splits + 1, split='within-case', scheme='walk-forward', validate=cv.validate, test=0)
+        try:
+            splits = split_data(covered, tstep=data.data.time.tstep, partitions=cv.splits + 1, split='within-case', scheme='walk-forward', validate=cv.validate, test=0)
+        except ValueError as error:
+            # with these arguments, split_data() only fails when a segment is too short for the windows
+            raise ValueError(f"validate={cv.validate!r} with {cv.splits} folds: the validation windows, rounded up to whole samples, leave no training data before them in at least one segment; use fewer folds, a smaller validate, or longer segments") from error
     gap = max(data.design.stop_samples) - 1 - min(data.design.start_samples)  # largest minus smallest lag
     folds = []
     for i_fold, split in enumerate(splits.splits):
@@ -178,7 +184,7 @@ def _fold_ranges(data: RegressionData, cv: CrossValidation) -> list[tuple[np.nda
             held_out = data.data.segment_slices(split.reserved)
             raise ValueError(f"cross-validation fold {i_fold}: none of its held-out samples ({_describe_blocks(held_out)}) has a complete lag window; the dataset only covers the samples whose lag window lies inside the stimulus ({_describe_blocks(data.blocks)}). Use longer segments, a TRF with tstart and tstop closer to 0, or Splits that hold out other samples")
         elif not data._blocks_in(train_ranges):
-            raise ValueError(f"cross-validation fold {i_fold}: no training data remains after removing {gap} samples next to the held-out data; use fewer partitions, a shorter TRF, or more data")
+            raise ValueError(f"cross-validation fold {i_fold}: no training data remains after removing {gap} samples next to the held-out data; use fewer folds, a smaller validate, a shorter TRF, or more data")
         folds.append((train_ranges, split.reserved))
     return folds
 
