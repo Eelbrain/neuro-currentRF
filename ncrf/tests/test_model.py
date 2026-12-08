@@ -2,7 +2,6 @@
 # Author: Proloy Das <email:proloyd94@gmail.com>
 # License: BSD (3-clause)
 from dataclasses import dataclass, replace
-from importlib.metadata import version
 import pickle
 from unittest.mock import MagicMock, Mock
 
@@ -10,6 +9,7 @@ import mne
 import numpy as np
 import pytest
 
+import ncrf
 from ncrf import CrossValidation, CVResult, ForwardModel, NCRF, NCRFEstimator, NCRFExecutionContext, RegressionData, Solver, SolverFit, TRFDesign, fit_model
 from ncrf._data import covariate_from_stim
 from ncrf._linalg import gaussian_basis
@@ -96,7 +96,7 @@ def test_fit_accepts_generic_solver(monkeypatch):
     # the fit records its execution context; no cross-validation, so no workers
     context = result.execution_context
     assert isinstance(context, NCRFExecutionContext)
-    assert context.ncrf_version == version('ncrf')
+    assert context.ncrf_version == ncrf.__version__
     assert context.eelbrain_version == eelbrain.__version__
     assert context.duration >= 0
     assert context.n_workers is None
