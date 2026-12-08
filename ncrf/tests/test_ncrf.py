@@ -97,7 +97,7 @@ def test_ncrf():
     stim_baseline = stim.mean()
     np.testing.assert_equal(result.model.design.stim_baseline[0], stim_baseline)
     np.testing.assert_equal(result.model.design.stim_scaling[0], (stim - stim_baseline).abs().mean())
-    np.testing.assert_allclose(result.model.h.norm('time').norm('source').norm('space'), 6.601677e-10, rtol=0.001)
+    np.testing.assert_allclose(result.model.h_normalized.norm('time').norm('source').norm('space'), 6.601677e-10, rtol=0.001)
     # by default, objective/relative_change accumulate but trajectories are not stored
     assert len(result.solver_fit.history.objective) > 0
     assert len(result.solver_fit.history.relative_change) > 0
@@ -108,7 +108,7 @@ def test_ncrf():
     # test persistence
     result_2 = pickle.loads(pickle.dumps(result, pickle.HIGHEST_PROTOCOL))
     assert_dataobj_equal(result_2.model.h, result.model.h)
-    assert_dataobj_equal(result_2.model.h_scaled, result.model.h_scaled)
+    assert_dataobj_equal(result_2.model.h_normalized, result.model.h_normalized)
     np.testing.assert_equal(result_2.scores['cross_fit'], result.scores['cross_fit'])
     np.testing.assert_equal(result_2.model.design.basis_std, result.model.design.basis_std)
     assert result_2.execution_context == result.execution_context
@@ -134,7 +134,7 @@ def test_ncrf():
     # check scaling
     np.testing.assert_equal(result.model.design.stim_baseline[0], stim.mean())
     np.testing.assert_equal(result.model.design.stim_scaling[0], stim.std())
-    np.testing.assert_allclose(result.model.h[0].norm('time').norm('source').norm('space'), 7.0088e-10, rtol=0.001)
+    np.testing.assert_allclose(result.model.h_normalized[0].norm('time').norm('source').norm('space'), 7.0088e-10, rtol=0.001)
 
     # 2 stimuli, different tstarts (-ve)
     diff = stim.diff('time')
@@ -152,7 +152,7 @@ def test_ncrf():
     # check scaling
     np.testing.assert_equal(result.model.design.stim_baseline[0], stim.mean())
     np.testing.assert_equal(result.model.design.stim_scaling[0], stim.std())
-    np.testing.assert_allclose(result.model.h[0].norm('time').norm('source').norm('space'), 6.6065539e-10, rtol=0.001)
+    np.testing.assert_allclose(result.model.h_normalized[0].norm('time').norm('source').norm('space'), 6.6065539e-10, rtol=0.001)
 
     # cross-validation
     result = fit_ncrf(meg, stim, fwd, emptyroom, tstop=0.2, scale='l1', mu='auto', n_iter=1, n_iterc=2, n_iterf=2)

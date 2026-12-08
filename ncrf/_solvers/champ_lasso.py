@@ -481,7 +481,7 @@ class ChampLassoFit(SolverFit):
         the response function itself: the covariates were projected onto the
         basis before fitting, so the TRF is recovered by multiplying the
         coefficients with the basis. Use :attr:`ncrf.NCRF.h` (or
-        :attr:`ncrf.NCRF.h_scaled` for original stimulus units) to get the
+        :attr:`ncrf.NCRF.h_normalized` for normalized-covariate units) to get the
         expanded response functions.
     history
         Per-iteration record of the quantities selected with ``ChampLasso(store=...)``.

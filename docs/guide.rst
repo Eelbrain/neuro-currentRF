@@ -57,10 +57,11 @@ sum to zero. And the scale factors measure variation around the mean rather than
 raw magnitude, since a predictor's offset would otherwise dominate its scale and
 leave its variation over-regularized.
 
-:attr:`~ncrf.NCRF.h` is in units of the normalized covariates.
-:attr:`~ncrf.NCRF.h_scaled` restores the original stimulus scale,
-and is the appropriate representation for comparing response
-functions across predictors or across models.
+:attr:`~ncrf.NCRF.h` undoes this normalization: it is in units of the original
+stimulus, and is the response function to interpret and to compare across
+predictors or across models. The normalization is only needed for fitting.
+:attr:`~ncrf.NCRF.h_normalized` is the response function in units of the
+normalized covariates, the scale on which the regularization acts.
 
 Applying a model to new data
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
