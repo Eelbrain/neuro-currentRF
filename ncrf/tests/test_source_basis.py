@@ -314,7 +314,7 @@ def test_fit_identity_basis(lead_field, volume):
     meg = load('meg').sub(time=(0, 5))
     stim = load('stim').sub(time=(0, 5))
     emptyroom = load('emptyroom')
-    kwargs = dict(tstop=0.2, scale='l1', mu=0.0019444, n_iter=2, n_iterc=2, n_iterf=5)
+    kwargs = dict(tstop=0.2, scale='l1', mu=0.0019444, n_iter=2, n_iterc=2, n_iterf=5, compute_explained_variance=True)
 
     result = fit_ncrf(meg, stim, lead_field, emptyroom, **kwargs)
     result_identity = fit_ncrf(meg, stim, lead_field, emptyroom, source_basis_std=TINY_STD, **kwargs)
@@ -331,7 +331,7 @@ def test_fit_source_basis(lead_field, volume):
     stim = load('stim').sub(time=(0, 5))
     emptyroom = load('emptyroom')
 
-    result = fit_ncrf(meg, stim, lead_field, emptyroom, tstop=0.2, scale='l1', mu=0.0019444, n_iter=2, n_iterc=2, n_iterf=5, source_basis_std=0.006, source_basis_stride=2)
+    result = fit_ncrf(meg, stim, lead_field, emptyroom, tstop=0.2, scale='l1', mu=0.0019444, n_iter=2, n_iterc=2, n_iterf=5, source_basis_std=0.006, source_basis_stride=2, compute_explained_variance=True)
     model = result.model
     forward = model.forward
     basis = forward.source_basis
