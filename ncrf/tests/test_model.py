@@ -311,6 +311,10 @@ def test_from_data_validation(caplog):
     stim = Datalist([NDVar(rng.normal(size=200), (time,), name='x') for _ in meg])
     with pytest.raises(ValueError, match="flat data in <NDVar>-b"):
         RegressionData.from_data(meg, stim, 0, 0.05)
+    # also when it is flat in only one of the segments
+    x[0, 1] = rng.normal(size=200)
+    with pytest.raises(ValueError, match="flat data in <NDVar>-b in segment 1"):
+        RegressionData.from_data(meg, stim, 0, 0.05)
     x[:, 1] = rng.normal(size=(2, 200))
     x[1, 2, 10] = np.nan
     with pytest.raises(ValueError, match="NaN in <NDVar>-c"):

@@ -240,8 +240,8 @@ class RegressionData:
         Raises
         ------
         ValueError
-            If the M/EEG data has a flat channel or contains NaN, which would
-            corrupt the whitened data and the fit metrics.
+            If an M/EEG channel is flat in any of the segments or contains NaN,
+            which would corrupt the whitened data and the fit metrics.
         """
         if scale is not None and scale not in SCALES:
             raise ValueError(f"{scale=}, need None or one of {SCALES}")
@@ -249,6 +249,11 @@ class RegressionData:
         dec_data.y.check()
         design = TRFDesign.from_data(dec_data, tstart, tstop, basis_stride, basis_std)
         out = cls(dec_data, design, _default_blocks(dec_data, design, pad_stim))
+        # y.check() looks at the range across segments, which a channel that is flat in a single segment passes
+        for i in out.segment_blocks:
+            flat = np.flatnonzero(np.ptp(dec_data.y.segments[i], -1) == 0)
+            if len(flat):
+                raise ValueError(f"y: flat data in {', '.join(dec_data.y.names[j] for j in flat)} in segment {i}")
         if scale is not None:
             out = out.normalize(scale)
         return out

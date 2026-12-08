@@ -16,10 +16,13 @@ API changes
 - ``tstop`` **is exclusive**, as in :func:`eelbrain.boosting`: ``tstart=0,
   tstop=0.5`` at 100 Hz yields 50 lags (0 to 0.49 s) where it used to yield 51.
 - **More flexible cross-validation:** ``n_splits`` also accepts an
-  :class:`eelbrain.Splits` object (see :func:`eelbrain.split_data`), e.g. to
-  hold out whole segments (``split='case'``). The new ``validate`` argument
-  sets the length of the default validation windows (5% of each segment by
-  default).
+  :class:`eelbrain.Splits` object (see :func:`eelbrain.split_data`).
+- **Held-out scores are not comparable with ncrf 0.4.** The default validation
+  windows are slightly longer (5% of each segment, where 0.4 used
+  ``0.05 / 1.05``, i.e., 4.76%), so the cross-validation scores are averages
+  over different held-out samples. This shifts them by an amount that depends
+  on the data, but is nearly the same for every ``mu``.
+  ``validate=0.05 / 1.05`` reproduces the earlier windows to within one sample.
 - **Fit metrics are averages per sample**, in the units of the whitened
   responses (as is :meth:`~ncrf.NCRF.predict` with ``whitened=True``).
 - **Lower-level API:** :meth:`~ncrf.RegressionData.from_data` takes the same
