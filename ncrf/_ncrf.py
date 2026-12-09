@@ -105,7 +105,8 @@ def fit_ncrf(
         ``'spectral'`` (average spectral norm of the covariates, which equalizes
         covariate scales across predictor variables; the default) scale. Use
         ``None`` to leave the covariates on their raw scale.
-        :attr:`~ncrf.NCRF.h_scaled` undoes the scaling, whichever one is used.
+        :attr:`~ncrf.NCRF.h` undoes the scaling, whichever one is used
+        (:attr:`~ncrf.NCRF.h_normalized` keeps it).
     mu
         Choice of regularizer parameters. Pass a single value to fit one model, a
         sequence to cross-validate over an explicit grid, or ``'auto'`` to derive a
@@ -161,8 +162,8 @@ def fit_ncrf(
     -------
     :class:`NCRFFit`
         Fit report. The fitted, reusable model is :attr:`NCRFFit.model` (an
-        :class:`NCRF`); the response functions are ``result.model.h`` /
-        ``result.model.h_scaled``, and metrics for an arbitrary dataset are
+        :class:`NCRF`); the response function is ``result.model.h``
+        (in original stimulus units), and metrics for an arbitrary dataset are
         ``result.model.evaluate(data)``. Training-set metrics (``scores``,
         ``voxelwise_explained_variance``), solver state
         (``solver_fit``, including ``solver_fit.history``), and ``cv_info()``

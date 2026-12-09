@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import cached_property
 import time
+import warnings
 from typing import Any
 from collections.abc import Sequence
 
@@ -214,16 +215,18 @@ class NCRF:
         return NDVar(temp / len(data), self.forward.source)
 
     @cached_property
-    def h(self) -> NDVar | list[NDVar]:
-        """The spatio-temporal response function as (list of) :class:`eelbrain.NDVar`.
+    def h_normalized(self) -> NDVar | list[NDVar]:
+        """The response function in units of the *normalized* covariates.
 
         Expands the Gabor coefficients in :attr:`theta` back into labeled response
         functions, one per predictor variable (or a bare NDVar when the model was
-        fit on a single predictor).
+        fit on a single predictor), in source-current units per unit of the
+        normalized covariates the model was fit on (``scale`` argument).
 
-        ``h`` is in source-current units per unit of the *normalized* covariates
-        the model was fit on (``scale`` argument). Use :attr:`~ncrf.NCRF.h_scaled`
-        for the response in units of the original stimulus.
+        This is the scale on which the regularization acts, so it shows the
+        response functions as the solver saw them. For interpretation in
+        stimulus units use :attr:`~ncrf.NCRF.h`. Identical to
+        :attr:`~ncrf.NCRF.h` when the covariates were not scaled.
         """
         design = self.design
         space = self.forward.space
@@ -252,20 +255,29 @@ class NCRF:
         return h
 
     @cached_property
-    def h_scaled(self) -> NDVar | list[NDVar]:
-        """:attr:`~ncrf.NCRF.h` with the covariate normalization undone.
+    def h(self) -> NDVar | list[NDVar]:
+        """The spatio-temporal response function as (list of) :class:`eelbrain.NDVar`.
 
-        In source-current units per unit of the *original* stimulus, and hence
-        comparable across predictors and across models fit with different
-        ``scale``. Identical to :attr:`~ncrf.NCRF.h` when the covariates were not
-        scaled.
+        One response function per predictor variable (or a bare NDVar when the
+        model was fit on a single predictor), in source-current units per unit of
+        the *original* stimulus. The covariates are normalized for fitting
+        (``scale`` argument); ``h`` undoes that normalization, so it is the
+        response function to interpret and to compare across predictors and
+        across models fit with different ``scale``. The response function on the
+        normalized scale is :attr:`~ncrf.NCRF.h_normalized`.
         """
         if self.design.stim_scaling is None:
-            return self.h
+            return self.h_normalized
         scaling = self.design.per_predictor(self.design.stim_scaling)
         if self.design.stim_is_single:
-            return self.h / scaling[0]
-        return [h / s for h, s in zip(self.h, scaling)]
+            return self.h_normalized / scaling[0]
+        return [h / s for h, s in zip(self.h_normalized, scaling)]
+
+    @property
+    def h_scaled(self) -> NDVar | list[NDVar]:
+        """Deprecated alias for :attr:`~ncrf.NCRF.h`."""
+        warnings.warn("NCRF.h_scaled is deprecated and will be removed in a future version; use NCRF.h, which is now in original stimulus units (the normalized response function is NCRF.h_normalized)", FutureWarning, stacklevel=2)
+        return self.h
 
 
 def fit_model(

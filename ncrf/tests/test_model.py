@@ -664,21 +664,30 @@ def test_fit_trims_forward_to_data():
         estimator_sub.fit(data_full, _ShapedZeroSolver())
 
 
-def test_h_scaled():
-    """h_scaled restores the original stimulus scale, whichever scaling was used."""
+def test_h_original_scale():
+    """h undoes the covariate normalization, whichever scaling was used."""
     for scale in [None, 'l1', 'l2', 'spectral']:
         data = _synthetic_data(scale)
         model = _model(data.design, data.design.n_coefficients)
-        h, h_scaled = model.h, model.h_scaled
+        h, h_normalized = model.h, model.h_normalized
         if scale is None:
-            assert h_scaled is h
+            assert h is h_normalized
             continue
         for i, factor in enumerate(data.design.stim_scaling):
-            np.testing.assert_allclose(h_scaled[i].x, h[i].x / factor)
+            np.testing.assert_allclose(h[i].x, h_normalized[i].x / factor)
 
 
-def test_h_scaled_matches_unscaled_fit():
-    """h_scaled equals the h of an equivalent model whose covariates were not scaled."""
+def test_h_scaled_deprecated():
+    """h_scaled is a deprecated alias for h."""
+    data = _synthetic_data('l2')
+    model = _model(data.design, data.design.n_coefficients)
+    with pytest.warns(FutureWarning, match='h_scaled is deprecated'):
+        h_scaled = model.h_scaled
+    assert h_scaled is model.h
+
+
+def test_h_matches_unscaled_fit():
+    """h equals the h of an equivalent model whose covariates were not scaled."""
     scaled = _synthetic_data('l2')
     design = scaled.design
     centered = _synthetic_data().normalize(replace(design, stim_scaling=None, scale=None))
@@ -688,9 +697,9 @@ def test_h_scaled_matches_unscaled_fit():
 
     for expected, actual in zip(model.predict(scaled), unscaled_model.predict(centered)):
         np.testing.assert_allclose(expected, actual)
-    # h of the unscaled fit is already in stimulus units
-    assert unscaled_model.h_scaled is unscaled_model.h
-    for expected, actual in zip(unscaled_model.h, model.h_scaled):
+    # the normalized h of the unscaled fit is already in stimulus units
+    assert unscaled_model.h is unscaled_model.h_normalized
+    for expected, actual in zip(unscaled_model.h_normalized, model.h):
         np.testing.assert_allclose(actual.x, expected.x)
 
 
