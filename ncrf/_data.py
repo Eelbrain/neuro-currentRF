@@ -353,17 +353,17 @@ class RegressionData:
 
     @cached_property
     def bbt(self) -> list[FloatArray]:
-        """Per-block ``B @ B.T`` matrices of the responses, divided by :attr:`n_samples` (see the class notes)."""
+        """Per-block ``B @ B.T`` matrices of the responses, divided by :attr:`~RegressionData.n_samples` (see the class notes)."""
         return [np.dot(b, b.T) / self.n_samples for b in self.responses]
 
     @cached_property
     def bE(self) -> list[FloatArray]:
-        """Per-block ``B @ E`` cross-product matrices, divided by :attr:`n_samples` (see the class notes)."""
+        """Per-block ``B @ E`` cross-product matrices, divided by :attr:`~RegressionData.n_samples` (see the class notes)."""
         return [np.dot(b, E) / self.n_samples for b, E in zip(self.responses, self.covariates)]
 
     @cached_property
     def EtE(self) -> list[FloatArray]:
-        """Per-block ``E.T @ E`` covariate Gram matrices, divided by :attr:`n_samples` (see the class notes)."""
+        """Per-block ``E.T @ E`` covariate Gram matrices, divided by :attr:`~RegressionData.n_samples` (see the class notes)."""
         return [np.dot(E.T, E) / self.n_samples for E in self.covariates]
 
     def _spectral_norms(self) -> FloatArray:
