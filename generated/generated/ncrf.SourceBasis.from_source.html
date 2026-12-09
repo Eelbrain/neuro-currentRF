@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>ncrf.SourceBasis.from_source &#8212; NCRF 0.5.1.1 dev 4</title>
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="../../_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="../../_static/alabaster.css?v=27fed22d" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery.css?v=c83e6b79" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
+    <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=36cfc4e5" />
+    <script src="../../_static/documentation_options.js?v=804ebde4"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/sg-tags.js?v=d80f6fa4"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="ncrf.SourceBasis.reduce" href="ncrf.SourceBasis.reduce.html" />
+    <link rel="prev" title="ncrf.SourceBasis.expand" href="ncrf.SourceBasis.expand.html" />
+   
+  <link rel="stylesheet" href="../../_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="ncrf-sourcebasis-from-source">
+<h1>ncrf.SourceBasis.from_source<a class="headerlink" href="#ncrf-sourcebasis-from-source" title="Link to this heading">¶</a></h1>
+<dl class="py method">
+<dt class="sig sig-object py" id="ncrf.SourceBasis.from_source">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">SourceBasis.</span></span><span class="sig-name descname"><span class="pre">from_source</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">std</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stride</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scaling</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ncrf.SourceBasis.from_source" title="Link to this definition">¶</a></dt>
+<dd><p>Construct the basis for a source space.</p>
+<p>The source positions are read from the MNE source space file of
+<code class="docutils literal notranslate"><span class="pre">source</span></code> (see <a class="reference external" href="https://eelbrain.readthedocs.io/en/stable/generated/generated/eelbrain.SourceSpace.get_source_space.html#eelbrain.SourceSpace.get_source_space" title="(in Eelbrain v0.41)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">eelbrain.SourceSpace.get_source_space()</span></code></a>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>source</strong> – <p>Source space of the lead field.</p>
+<ul>
+<li><p><a class="reference external" href="https://eelbrain.readthedocs.io/en/stable/generated/eelbrain.VolumeSourceSpace.html#eelbrain.VolumeSourceSpace" title="(in Eelbrain v0.41)"><code class="xref py py-class docutils literal notranslate"><span class="pre">VolumeSourceSpace</span></code></a>: atoms are Gaussian in the
+Euclidean distance between source positions.</p></li>
+<li><p><a class="reference external" href="https://eelbrain.readthedocs.io/en/stable/generated/eelbrain.SourceSpace.html#eelbrain.SourceSpace" title="(in Eelbrain v0.41)"><code class="xref py py-class docutils literal notranslate"><span class="pre">SourceSpace</span></code></a> (cortical surface): atoms are
+Gaussian in the geodesic distance along the cortical surface, which
+the source space file must contain (see
+<a class="reference external" href="https://mne.tools/stable/generated/mne.add_source_space_distances.html#mne.add_source_space_distances" title="(in MNE v1.13)"><code class="xref py py-func docutils literal notranslate"><span class="pre">mne.add_source_space_distances()</span></code></a>) up to at least <code class="docutils literal notranslate"><span class="pre">5.3</span> <span class="pre">*</span> <span class="pre">std</span></code>.</p></li>
+</ul>
+<p>An atom never extends across hemispheres.</p>
+</p></li>
+<li><p><strong>std</strong> – Standard deviation of the Gaussian atoms in meters (of the template
+brain with <code class="docutils literal notranslate"><span class="pre">scaling</span></code>); at most the extent of the source space.</p></li>
+<li><p><strong>stride</strong> – Spacing between neighboring atom centers, in grid steps: with the
+default of <code class="docutils literal notranslate"><span class="pre">1</span></code>, every source is an atom center, and larger values
+center atoms on every <code class="docutils literal notranslate"><span class="pre">stride</span></code>-th grid point along each axis. Only
+<code class="docutils literal notranslate"><span class="pre">1</span></code> is supported for cortical surfaces.</p></li>
+<li><p><strong>scaling</strong> – For an MRI that is a scaled template brain (e.g., fsaverage scaled
+with <a class="reference external" href="https://mne.tools/stable/generated/mne.scale_mri.html#mne.scale_mri" title="(in MNE v1.13)"><code class="xref py py-func docutils literal notranslate"><span class="pre">mne.scale_mri()</span></code></a>), the scale factor, or the factors of
+the x, y and z axes (<code class="docutils literal notranslate"><span class="pre">scale</span></code> in the MRI’s <code class="docutils literal notranslate"><span class="pre">MRI</span> <span class="pre">scaling</span> <span class="pre">parameters.cfg</span></code>).
+Distances are then measured in the template brain, so that <code class="docutils literal notranslate"><span class="pre">std</span></code>
+has the same meaning, and the basis is the same, for all MRIs scaled
+from one template. By default (<code class="docutils literal notranslate"><span class="pre">None</span></code>), distances are measured in
+the MRI of <code class="docutils literal notranslate"><span class="pre">source</span></code>. For a cortical surface scaled non-uniformly,
+the geodesic distances of the template surface are recomputed, which
+can take a while; the source space file then needs none.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">std</span></code>, <code class="docutils literal notranslate"><span class="pre">stride</span></code> or <code class="docutils literal notranslate"><span class="pre">scaling</span></code> is invalid, <code class="docutils literal notranslate"><span class="pre">std</span></code> exceeds the extent of the
+    source space (typically a value in millimeters rather than meters),
+    or a surface source space lacks geodesic distances.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><strong>NotImplementedError</strong></a> – For <code class="docutils literal notranslate"><span class="pre">stride</span> <span class="pre">&gt;</span> <span class="pre">1</span></code> with a cortical surface source space.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="../../index.html">NCRF</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../installing.html">Installing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../changes.html">Changes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../development.html">Contributing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guide.html">Guide</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../api.html">API reference</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../../api.html#high-level-interface">High-level interface</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api.html#fitting-pipeline">Fitting pipeline</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api.html#models-and-fits">Models and fits</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api.html#solvers">Solvers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api.html#metrics">Metrics</a></li>
+<li class="toctree-l2 current"><a class="reference internal" href="../../api.html#model-components">Model components</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../auto_examples/index.html">Example gallery</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../architecture.html">Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../references.html">References</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../../index.html">Documentation overview</a><ul>
+  <li><a href="../../api.html">API reference</a><ul>
+  <li><a href="../ncrf.SourceBasis.html">ncrf.SourceBasis</a><ul>
+      <li>Previous: <a href="ncrf.SourceBasis.expand.html" title="previous chapter">ncrf.SourceBasis.expand</a></li>
+      <li>Next: <a href="ncrf.SourceBasis.reduce.html" title="next chapter">ncrf.SourceBasis.reduce</a></li>
+  </ul></li>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Proloy Das and Christian Brodbeck.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.2.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+      |
+      <a href="../../_sources/generated/generated/ncrf.SourceBasis.from_source.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

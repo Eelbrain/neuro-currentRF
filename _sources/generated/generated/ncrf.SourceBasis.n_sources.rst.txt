@@ -1,0 +1,6 @@
+ncrf.SourceBasis.n\_sources
+===========================
+
+.. currentmodule:: ncrf
+
+.. autoproperty:: SourceBasis.n_sources

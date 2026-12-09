@@ -1,0 +1,41 @@
+﻿ncrf.SourceBasis
+================
+
+.. currentmodule:: ncrf
+
+.. autoclass:: SourceBasis
+
+
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :toctree: generated
+
+
+   ~SourceBasis.equals
+   ~SourceBasis.expand
+   ~SourceBasis.from_source
+   ~SourceBasis.reduce
+
+
+
+
+
+
+.. rubric:: Attributes
+
+.. autosummary::
+   :toctree: generated
+
+
+   ~SourceBasis.n_atoms
+   ~SourceBasis.n_sources
+   ~SourceBasis.scaling
+   ~SourceBasis.basis
+   ~SourceBasis.std
+   ~SourceBasis.stride
+   ~SourceBasis.centers
+

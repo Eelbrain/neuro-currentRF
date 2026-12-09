@@ -1,0 +1,6 @@
+ncrf.SourceBasis.from\_source
+=============================
+
+.. currentmodule:: ncrf
+
+.. automethod:: SourceBasis.from_source

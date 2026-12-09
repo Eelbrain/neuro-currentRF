@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>ncrf.SourceBasis &#8212; NCRF 0.5.1.1 dev 4</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="../_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/alabaster.css?v=27fed22d" />
+    <link rel="stylesheet" type="text/css" href="../_static/sg_gallery.css?v=c83e6b79" />
+    <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
+    <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
+    <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=36cfc4e5" />
+    <script src="../_static/documentation_options.js?v=804ebde4"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/sg-tags.js?v=d80f6fa4"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="ncrf.SourceBasis.equals" href="generated/ncrf.SourceBasis.equals.html" />
+    <link rel="prev" title="ncrf.TRFDesign.stim_names" href="generated/ncrf.TRFDesign.stim_names.html" />
+   
+  <link rel="stylesheet" href="../_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="ncrf-sourcebasis">
+<h1>ncrf.SourceBasis<a class="headerlink" href="#ncrf-sourcebasis" title="Link to this heading">¶</a></h1>
+<dl class="py class">
+<dt class="sig sig-object py" id="ncrf.SourceBasis">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ncrf.</span></span><span class="sig-name descname"><span class="pre">SourceBasis</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">basis</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">std</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stride</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scaling</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ncrf.SourceBasis" title="Link to this definition">¶</a></dt>
+<dd><p>Gaussian basis over the sources of a source space.</p>
+<p>Use <a class="reference internal" href="generated/ncrf.SourceBasis.from_source.html#ncrf.SourceBasis.from_source" title="ncrf.SourceBasis.from_source"><code class="xref py py-meth docutils literal notranslate"><span class="pre">from_source()</span></code></a> to construct the basis for a source space.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>basis</strong> (<a class="reference external" href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.csr_array.html#scipy.sparse.csr_array" title="(in SciPy v1.18.0)"><em>scipy.sparse._csr.csr_array</em></a>) – Scalar basis, shape <code class="docutils literal notranslate"><span class="pre">(n_sources,</span> <span class="pre">n_atoms)</span></code>: column <code class="docutils literal notranslate"><span class="pre">j</span></code> is the Gaussian
+atom centered on source <code class="docutils literal notranslate"><span class="pre">centers[j]</span></code>, with peak value 1.</p></li>
+<li><p><strong>std</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Standard deviation of the Gaussian atoms in meters.</p></li>
+<li><p><strong>stride</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Spacing between neighboring atom centers in grid steps, as passed to
+<a class="reference internal" href="generated/ncrf.SourceBasis.from_source.html#ncrf.SourceBasis.from_source" title="ncrf.SourceBasis.from_source"><code class="xref py py-meth docutils literal notranslate"><span class="pre">from_source()</span></code></a>.</p></li>
+<li><p><strong>centers</strong> (<em>numpy._typing._array_like.NDArray</em><em>[</em><em>numpy.int64</em><em>]</em>) – Index of the source each atom is centered on.</p></li>
+<li><p><strong>scaling</strong> (<em>numpy._typing._array_like.NDArray</em><em>[</em><em>numpy.float64</em><em>] </em><em>| </em><em>None</em>) – Scale factors of the x, y and z axes from the template brain to the MRI
+of the source space, as passed to <a class="reference internal" href="generated/ncrf.SourceBasis.from_source.html#ncrf.SourceBasis.from_source" title="ncrf.SourceBasis.from_source"><code class="xref py py-meth docutils literal notranslate"><span class="pre">from_source()</span></code></a>; <code class="docutils literal notranslate"><span class="pre">None</span></code> without
+scaling.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<p class="rubric">Methods</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/ncrf.SourceBasis.equals.html#ncrf.SourceBasis.equals" title="ncrf.SourceBasis.equals"><code class="xref py py-obj docutils literal notranslate"><span class="pre">equals</span></code></a>(other)</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">other</span></code> is the same basis (<code class="docutils literal notranslate"><span class="pre">None</span></code> is no basis).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/ncrf.SourceBasis.expand.html#ncrf.SourceBasis.expand" title="ncrf.SourceBasis.expand"><code class="xref py py-obj docutils literal notranslate"><span class="pre">expand</span></code></a>(coefficients, dc)</p></td>
+<td><p>Expand atom coefficients onto the sources, <code class="docutils literal notranslate"><span class="pre">(basis</span> <span class="pre">⊗</span> <span class="pre">I_dc)</span> <span class="pre">&#64;</span> <span class="pre">coefficients</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/ncrf.SourceBasis.from_source.html#ncrf.SourceBasis.from_source" title="ncrf.SourceBasis.from_source"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_source</span></code></a>(source, std[, stride, scaling])</p></td>
+<td><p>Construct the basis for a source space.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/ncrf.SourceBasis.reduce.html#ncrf.SourceBasis.reduce" title="ncrf.SourceBasis.reduce"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce</span></code></a>(lead_field, dc)</p></td>
+<td><p>Lead field of the atoms, <code class="docutils literal notranslate"><span class="pre">lead_field</span> <span class="pre">&#64;</span> <span class="pre">(basis</span> <span class="pre">⊗</span> <span class="pre">I_dc)</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+<p class="rubric">Attributes</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/ncrf.SourceBasis.n_atoms.html#ncrf.SourceBasis.n_atoms" title="ncrf.SourceBasis.n_atoms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">n_atoms</span></code></a></p></td>
+<td><p>Number of atoms.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/ncrf.SourceBasis.n_sources.html#ncrf.SourceBasis.n_sources" title="ncrf.SourceBasis.n_sources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">n_sources</span></code></a></p></td>
+<td><p>Number of sources the basis is defined over.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/ncrf.SourceBasis.scaling.html#ncrf.SourceBasis.scaling" title="ncrf.SourceBasis.scaling"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scaling</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/ncrf.SourceBasis.basis.html#ncrf.SourceBasis.basis" title="ncrf.SourceBasis.basis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">basis</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/ncrf.SourceBasis.std.html#ncrf.SourceBasis.std" title="ncrf.SourceBasis.std"><code class="xref py py-obj docutils literal notranslate"><span class="pre">std</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/ncrf.SourceBasis.stride.html#ncrf.SourceBasis.stride" title="ncrf.SourceBasis.stride"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stride</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/ncrf.SourceBasis.centers.html#ncrf.SourceBasis.centers" title="ncrf.SourceBasis.centers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">centers</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="../index.html">NCRF</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../installing.html">Installing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../changes.html">Changes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development.html">Contributing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../guide.html">Guide</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../api.html#high-level-interface">High-level interface</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#fitting-pipeline">Fitting pipeline</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#models-and-fits">Models and fits</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#solvers">Solvers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#metrics">Metrics</a></li>
+<li class="toctree-l2 current"><a class="reference internal" href="../api.html#model-components">Model components</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../auto_examples/index.html">Example gallery</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../architecture.html">Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../index.html">Documentation overview</a><ul>
+  <li><a href="../api.html">API reference</a><ul>
+      <li>Previous: <a href="generated/ncrf.TRFDesign.stim_names.html" title="previous chapter">ncrf.TRFDesign.stim_names</a></li>
+      <li>Next: <a href="generated/ncrf.SourceBasis.equals.html" title="next chapter">ncrf.SourceBasis.equals</a></li>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Proloy Das and Christian Brodbeck.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.2.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+      |
+      <a href="../_sources/generated/ncrf.SourceBasis.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

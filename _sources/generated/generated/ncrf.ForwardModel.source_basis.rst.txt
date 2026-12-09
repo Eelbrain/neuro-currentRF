@@ -1,0 +1,6 @@
+ncrf.ForwardModel.source\_basis
+===============================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: ForwardModel.source_basis

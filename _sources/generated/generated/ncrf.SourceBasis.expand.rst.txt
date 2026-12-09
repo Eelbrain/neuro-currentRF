@@ -1,0 +1,6 @@
+ncrf.SourceBasis.expand
+=======================
+
+.. currentmodule:: ncrf
+
+.. automethod:: SourceBasis.expand
