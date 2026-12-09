@@ -162,10 +162,6 @@ class TRFDesign:
         """Number of basis functions of each covariate channel."""
         return np.repeat([basis.shape[1] for basis in self.basis], self.stim_lens)
 
-    def expand(self, values: FloatArray) -> FloatArray:
-        """Expand one value per covariate channel to one value per covariate column."""
-        return np.repeat(values, self.basis_widths)
-
     def assert_same_normalization(self, other: TRFDesign) -> None:
         """Check that ``other`` records the same centering and scaling as this design.
 

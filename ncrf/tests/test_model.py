@@ -759,7 +759,7 @@ def test_h():
     centered = _synthetic_data().normalize(replace(design, stim_scaling=None, scale=None))
     model = _model(design, design.n_coefficients)
     # coefficients on the unscaled covariates that make the same predictions
-    unscaled_model = NCRF(model.forward, model.theta / design.expand(design.stim_scaling), centered.design)
+    unscaled_model = NCRF(model.forward, model.theta / np.repeat(design.stim_scaling, design.basis_widths), centered.design)
     for expected, actual in zip(model.predict(scaled), unscaled_model.predict(centered)):
         np.testing.assert_allclose(expected, actual)
     # h of the unscaled fit is already in stimulus units
