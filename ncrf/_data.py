@@ -171,8 +171,6 @@ class RegressionData:
                     raise ValueError(f"block ({i}, {start}, {stop}): segment index out of range for {_count_repr(len(n_times), 'segment')}")
                 elif not 0 <= start < stop <= n_times[i]:
                     raise ValueError(f"block ({i}, {start}, {stop}): out of range for segment with {_count_repr(n_times[i], 'sample')}")
-        if design.stim_scaling is not None:
-            _check_scaling(design.stim_scaling, design.scale, data.x.names)
         # The predictors carry the normalization, and the design only records it
         for name, recorded, applied, neutral in (('centering', design.stim_baseline, data.x.mean, 0.), ('scaling', design.stim_scaling, data.x.scale, 1.)):
             recorded, applied = (np.broadcast_to(neutral if value is None else value, data.x.n_rows) for value in (recorded, applied))
