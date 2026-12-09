@@ -21,6 +21,7 @@ from ._crossvalidation import CrossValidation
 from ._data import RegressionData
 from ._model import NCRFEstimator, NCRFFit
 from ._solvers import ChampLasso, Solver
+from ._source_basis import ScalingArg, SourceBasis
 from ._typing import MuArg, NoiseArg, ScaleArg
 
 
@@ -50,6 +51,9 @@ def fit_ncrf(
         use_ES: bool = False,
         basis_std: float = 0.0085,
         solver: Solver | None = None,
+        source_basis_std: float | None = None,
+        source_basis_stride: int = 1,
+        source_basis_scaling: ScalingArg = None,
         compute_explained_variance: bool = False,
         gamma_update: str = 'full',
 ) -> NCRFFit:
@@ -145,6 +149,21 @@ def fit_ncrf(
         ``gamma_update`` and the iteration arguments are ignored; configure them on
         the solver. ``n_splits``, ``n_workers`` and ``validate`` still configure the
         folds a searching solver is scored on.
+    source_basis_std
+        Standard deviation of Gaussian atoms over the source space in meters, to
+        estimate the response functions as sums of smooth, local patches of
+        activity (see :class:`~ncrf.SourceBasis`). By default (``None``), they are
+        estimated for each source.
+    source_basis_stride
+        Spacing between neighboring source basis atoms, in grid steps (see
+        :meth:`~ncrf.SourceBasis.from_source`); only valid with
+        ``source_basis_std``.
+    source_basis_scaling
+        For an MRI that is a scaled template brain (e.g., fsaverage scaled with
+        :func:`mne.scale_mri`), its scale factor(s), so that
+        ``source_basis_std`` is in meters of the template brain (see
+        :meth:`~ncrf.SourceBasis.from_source`); only valid with
+        ``source_basis_std``.
     compute_explained_variance
         Compute explained variance by source/voxel.
     gamma_update
@@ -201,6 +220,11 @@ def fit_ncrf(
     .. bibliography::
         :cited:
     """
+    if source_basis_std is None and source_basis_stride != 1:
+        raise ValueError(f"{source_basis_stride=} without source_basis_std: the stride only applies to a source basis")
+    if source_basis_std is None and source_basis_scaling is not None:
+        raise ValueError(f"{source_basis_scaling=} without source_basis_std: the scaling only applies to a source basis")
+
     # bring meg/stim into the layout of RegressionData.from_data: trials along a
     # case dimension or in a Datalist, and predictors as separate items
     if isinstance(meg, NDVar):
@@ -226,7 +250,11 @@ def fit_ncrf(
 
     # the estimator trims the forward model to the noise channels, and its fit()
     # trims further to the sensors of the data
-    estimator = NCRFEstimator.from_lead_field(lead_field, noise)
+    if source_basis_std is None:
+        source_basis = None
+    else:
+        source_basis = SourceBasis.from_source(lead_field.get_dim('source'), source_basis_std, source_basis_stride, source_basis_scaling)
+    estimator = NCRFEstimator.from_lead_field(lead_field, noise, source_basis)
     if solver is None:
         solver = ChampLasso(
             mu=mu, n_iter=n_iter, n_iterc=n_iterc, n_iterf=n_iterf, tol=tol, use_es=use_ES,
