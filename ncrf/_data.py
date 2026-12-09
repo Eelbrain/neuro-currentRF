@@ -88,14 +88,14 @@ def _default_blocks(
     # only samples whose complete lag window lies inside the stimulus
     drop_start = max(0, max(design.stop_samples) - 1)  # the largest lag
     drop_stop = max(0, *(-s for s in design.start_samples))
-    blocks = [(i, drop_start, n - drop_stop) for i, n in enumerate(data.segment_n_times) if drop_start < n - drop_stop]
+    n_crop = drop_start + drop_stop
+    blocks = [(i, drop_start, n - drop_stop) for i, n in enumerate(data.segment_n_times) if n > n_crop]
+    dropped = [(i, n) for i, n in enumerate(data.segment_n_times) if n <= n_crop]
     if not blocks:
         raise ValueError("no samples remain after applying lag-validity crop; the segments are shorter than the TRF")
-    elif len(blocks) < len(data.segment_n_times):
-        kept = {i for i, _, _ in blocks}
-        dropped = [(i, n) for i, n in enumerate(data.segment_n_times) if i not in kept]
+    elif dropped:
         items = ', '.join(f'{i} ({n} samples)' for i, n in dropped[:5]) + (', ...' if len(dropped) > 5 else '')
-        logging.getLogger(__name__).warning(f"{_count_repr(len(dropped), 'segment')} not used, since no sample has a complete lag window, which needs segments longer than {drop_start + drop_stop} samples: segment {items}; use a shorter TRF, or keep the samples with padded predictors (pad_stim=True)")
+        logging.getLogger(__name__).warning(f"{_count_repr(len(dropped), 'segment')} not used, since no sample has a complete lag window, which needs segments longer than {n_crop} samples: segment {items}; use a shorter TRF, or keep the samples with padded predictors (pad_stim=True)")
     return blocks
 
 
