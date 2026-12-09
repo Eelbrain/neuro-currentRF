@@ -202,21 +202,11 @@ def _evaluate_objective(
     Each segment's residual is weighted by its own covariance ``Sigma_b``
     (keyed by segment index). Returns the objective and its weighted-L2 term,
     both averaged over the samples of ``data``.
-
-    Raises
-    ------
-    ValueError
-        If ``data`` contains a segment that ``Sigma_b`` has no entry for
-        (:meth:`ChampLassoFit.score` supplies one for every segment).
     """
-    segment_blocks = data.segment_blocks
     segment_n_samples = data.segment_n_samples
-    missing = [i for i in segment_blocks if i not in Sigma_b]
-    if missing:
-        raise ValueError(f"no sensor covariance for segment {', '.join(map(str, missing))}")
     ll2 = 0
     logdet = 0
-    for i_segment, blocks in segment_blocks.items():
+    for i_segment, blocks in data.segment_blocks.items():
         n_times = segment_n_samples[i_segment]
         yhat = _residual_factor(forward, theta, data, blocks)
         (y,), logdet_ = _whiten_by_sigma_b(Sigma_b[i_segment], yhat)
