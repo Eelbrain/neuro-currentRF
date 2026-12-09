@@ -7,6 +7,8 @@ channels:
 dependencies:
 - pip
 - eelbrain >= 0.43.0b5
+  # code quality
+- pre-commit
   # docs
 - sphinx
 - sphinx-gallery
