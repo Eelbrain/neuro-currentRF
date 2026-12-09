@@ -54,11 +54,11 @@ New features
 API changes
 ^^^^^^^^^^^
 
-- ``mu`` **is relative to the average error per sample**, and no longer depends
-  on the number of trials. To reproduce a fixed ``mu`` from ncrf 0.4 on data
-  with several trials of equal length, divide it by the number of trials.
+- ``mu`` **is now relative to the average error per sample**, and no longer depends
+  on the number of trials. To reproduce a result with a ``mu`` coming from ncrf
+  0.4, divide that ``mu`` by the number of trials for ncrf 0.5.
   ``mu='auto'`` is unaffected, apart from the numeric values it reports.
-- ``tstop`` **is exclusive**, as in :func:`eelbrain.boosting`: ``tstart=0,
+- ``tstop`` **is now exclusive**, as in :func:`eelbrain.boosting`: ``tstart=0,
   tstop=0.5`` at 100 Hz yields 50 lags (0 to 0.49 s) where it used to yield 51.
 - **More flexible cross-validation:** ``n_splits`` also accepts an
   :class:`eelbrain.Splits` object (see :func:`eelbrain.split_data`).
@@ -219,9 +219,8 @@ fitted model is applied to new data (see :doc:`guide`).
 - The ``'spectral'`` norm is measured on centered covariates, and it is the
   spectral norm of all segments' covariates together per sample (previously, the
   average of each segment's spectral norm), so that it does not depend on how the
-  data is divided into segments or on its length. Its value differs from the
-  factor of earlier versions, and so does the scale of ``h`` (but not of
-  ``h_scaled``).
+  data is divided into segments. Its value differs from the factor of earlier
+  versions, and so does the scale of ``h`` (but not of ``h_scaled``).
 - With ``pad_stim=True``, the zero-padded edge rows now represent a raw stimulus
   of 0: normalization subtracts the same constant offset from every covariate
   row, including rows whose lag window extends beyond the data. Previously the
