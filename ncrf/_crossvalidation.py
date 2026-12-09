@@ -88,7 +88,7 @@ class CrossValidation:
             if splits < 1:
                 raise ValueError(f"{splits=}: need at least one cross-validation fold")
         else:
-            raise TypeError(f"{splits=}: need the number of partitions or an eelbrain Splits object")
+            raise TypeError(f"{splits=}: need the number of folds or an eelbrain Splits object")
         if self.validate is None:
             object.__setattr__(self, 'validate', 0.05)  # frozen dataclass
         elif not 0 < self.validate < 1:

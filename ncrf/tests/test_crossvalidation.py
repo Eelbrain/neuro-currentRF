@@ -210,9 +210,9 @@ def test_cross_validation_rejects_invalid_splits():
     segments = np.array([[0, 100], [100, 200], [200, 300]])
     with pytest.raises(ValueError, match="splits=0: need at least one cross-validation fold"):
         CrossValidation(splits=0)
-    with pytest.raises(TypeError, match="need the number of partitions or an eelbrain Splits"):
+    with pytest.raises(TypeError, match="need the number of folds or an eelbrain Splits"):
         CrossValidation(splits='3')
-    with pytest.raises(TypeError, match="splits=True: need the number of partitions"):
+    with pytest.raises(TypeError, match="splits=True: need the number of folds"):
         CrossValidation(splits=True)
     assert CrossValidation(splits=np.int64(2)).splits == 2
     for validate in (0, 1, 1.5):

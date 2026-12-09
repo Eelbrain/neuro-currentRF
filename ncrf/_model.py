@@ -488,7 +488,7 @@ class NCRFEstimator:
             Solver configuration. A solver with more than one configuration to
             choose from selects one through cross-validation before the final fit.
         cv
-            Cross-validation configuration: the folds (a number of partitions,
+            Cross-validation configuration: the folds (their number,
             or an :class:`eelbrain.Splits` object) and the worker count.
             An :class:`eelbrain.Splits` object by itself uses its
             validation splits as the folds with the default worker count.
