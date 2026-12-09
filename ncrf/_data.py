@@ -10,7 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from functools import cached_property
 import logging
-from math import sqrt
 from typing import Any, get_args
 from collections.abc import Iterator, Sequence
 
@@ -141,10 +140,15 @@ class RegressionData:
     are views into per-segment arrays that are built once and shared by all
     datasets derived from this one through :meth:`subset`: the whitened M/EEG
     data, and the covariates according to :attr:`design`, which fixes the TRF
-    lags and the Gaussian basis the predictors are projected onto. Neither is
-    divided by :attr:`norm_factor`; the factor is applied in the derived Gram
-    matrices (:attr:`bbt`, :attr:`bE`, :attr:`EtE`) that the solver's objective
-    is built from, which is thus an average per sample, like the fit metrics.
+    lags and the Gaussian basis the predictors are projected onto.
+
+    The Gram matrices that the solver's objective is built from (:attr:`bbt`,
+    :attr:`bE`, :attr:`EtE`) are divided by :attr:`n_samples`, so that the data
+    term of the objective is the average error per sample, like the fit
+    metrics, and every sample contributes equally. The meaning of the
+    regularization parameter is thus independent of how the data is divided
+    into segments and blocks; in particular, cross-validation folds that cut a
+    segment into several blocks are regularized like the complete data.
     """
 
     data: DeconvolutionData
@@ -285,19 +289,6 @@ class RegressionData:
         return out
 
     @property
-    def norm_factor(self) -> float:
-        """Square root of the number of samples, by which the Gram matrices normalize the responses and covariates.
-
-        The Gram matrices are divided by ``norm_factor ** 2``, so that the data
-        term of the objective is the average error per sample, to which every
-        sample contributes equally. The meaning of the regularization parameter
-        is thus independent of how the data is divided into segments and blocks;
-        in particular, cross-validation folds that cut a segment into several
-        blocks are regularized like the complete data.
-        """
-        return sqrt(self.n_samples)
-
-    @property
     def is_whitened(self) -> bool:
         """Whether the responses are transformed by a whitening filter (see ``forward``)."""
         return self.forward is not None
@@ -318,7 +309,7 @@ class RegressionData:
         """M/EEG arrays for the solver, one per block, each shaped ``(n_sensors, n_samples)``.
 
         Views into the arrays of the complete segments (shaped ``(forward.rank, n_samples)``
-        when whitened); not divided by :attr:`norm_factor` (see the class notes).
+        when whitened).
         """
         responses = self._segment_responses
         return [responses[i][:, start:stop] for i, start, stop in self.blocks]
@@ -345,8 +336,7 @@ class RegressionData:
     def covariates(self) -> list[FloatArray]:
         """Covariate matrices for the solver, one per block, each shaped ``(n_samples, n_coefficients)``.
 
-        Views into the covariate matrices of the complete segments; not divided by
-        :attr:`norm_factor` (see the class notes).
+        Views into the covariate matrices of the complete segments.
         """
         covariates = self._segment_covariates
         return [covariates[i][start:stop] for i, start, stop in self.blocks]
@@ -372,23 +362,23 @@ class RegressionData:
 
     @cached_property
     def bbt(self) -> list[FloatArray]:
-        """Per-block ``B @ B.T`` matrices of the responses (with ``B`` normalized)."""
-        return [np.dot(b, b.T) / self.norm_factor ** 2 for b in self.responses]
+        """Per-block ``B @ B.T`` matrices of the responses, divided by :attr:`n_samples` (see the class notes)."""
+        return [np.dot(b, b.T) / self.n_samples for b in self.responses]
 
     @cached_property
     def bE(self) -> list[FloatArray]:
-        """Per-block ``B @ E`` cross-product matrices (with ``B`` and ``E`` normalized)."""
-        return [np.dot(b, E) / self.norm_factor ** 2 for b, E in zip(self.responses, self.covariates)]
+        """Per-block ``B @ E`` cross-product matrices, divided by :attr:`n_samples` (see the class notes)."""
+        return [np.dot(b, E) / self.n_samples for b, E in zip(self.responses, self.covariates)]
 
     @cached_property
     def EtE(self) -> list[FloatArray]:
-        """Per-block ``E.T @ E`` covariate Gram matrices (with ``E`` normalized)."""
-        return [np.dot(E.T, E) / self.norm_factor ** 2 for E in self.covariates]
+        """Per-block ``E.T @ E`` covariate Gram matrices, divided by :attr:`n_samples` (see the class notes)."""
+        return [np.dot(E.T, E) / self.n_samples for E in self.covariates]
 
     def _spectral_norms(self) -> FloatArray:
         """Spectral norm of each covariate channel over all blocks, per sample: ``sqrt(λ_max(Σ E.T @ E) / n_samples)``.
 
-        Like the data term of the objective (see :attr:`norm_factor`), it is
+        Like the data term of the objective (see the class notes), it is
         independent of how the samples are divided into segments and blocks,
         so a given ``mu`` regularizes data of any length and segmentation alike.
         """

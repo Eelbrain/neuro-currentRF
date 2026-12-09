@@ -245,10 +245,10 @@ def test_subset():
     assert np.shares_memory(fold.responses[0], data.responses[0])
     np.testing.assert_array_equal(fold.responses[0], data.responses[0][:, 6:46])
     np.testing.assert_array_equal(fold.responses[2], data.responses[1][:, :26])
-    # the Gram matrices apply the norm factor
-    np.testing.assert_allclose(fold.bbt[0], fold.responses[0] @ fold.responses[0].T / fold.norm_factor ** 2)
-    np.testing.assert_allclose(fold.bE[0], fold.responses[0] @ fold.covariates[0] / fold.norm_factor ** 2)
-    np.testing.assert_allclose(fold.EtE[0], fold.covariates[0].T @ fold.covariates[0] / fold.norm_factor ** 2)
+    # the Gram matrices are averages per sample
+    np.testing.assert_allclose(fold.bbt[0], fold.responses[0] @ fold.responses[0].T / fold.n_samples)
+    np.testing.assert_allclose(fold.bE[0], fold.responses[0] @ fold.covariates[0] / fold.n_samples)
+    np.testing.assert_allclose(fold.EtE[0], fold.covariates[0].T @ fold.covariates[0] / fold.n_samples)
     # a subset of a subset
     assert fold.subset([[0, 30]]).blocks == [(0, 10, 30)]
     with pytest.raises(ValueError, match="contains none of the dataset's samples"):
@@ -256,9 +256,8 @@ def test_subset():
 
     # cutting segments into more blocks leaves the data term of the objective unchanged.
     # A cross-validation fold that holds out the middle of a segment trains on two
-    # blocks of it, and has to be regularized like the complete data
-    assert data.norm_factor ** 2 == data.n_samples
-    # the same samples, each segment cut in two
+    # blocks of it, and has to be regularized like the complete data.
+    # The same samples, each segment cut in two
     cut = data.subset([[4, 100], [100, 200], [204, 300], [300, 400]])
     assert cut.blocks == [(0, 4, 100), (0, 100, 200), (1, 4, 100), (1, 100, 200)]
     assert cut.n_samples == data.n_samples
@@ -367,8 +366,8 @@ def test_champ_lasso_segments():
     assert held_out.blocks == [(1, 100, 150)]
     scores = fit.score(forward, held_out)
     meg, covariates = held_out.responses[0], held_out.covariates[0]
-    residual = (meg - forward.whitened_lead_field @ theta @ covariates.T) / held_out.norm_factor
-    weighted_l2_error = 0.5 * (residual ** 2).sum() / 2  # sigma_b[1] = 2 I
+    residual = meg - forward.whitened_lead_field @ theta @ covariates.T
+    weighted_l2_error = 0.5 * (residual ** 2).sum() / 2 / held_out.n_samples  # sigma_b[1] = 2 I
     np.testing.assert_allclose(scores['weighted_l2_error'], weighted_l2_error)
     np.testing.assert_allclose(scores['cross_fit'], weighted_l2_error + 0.5 * np.log(np.linalg.det(sigma_b[1])))
     # the scores are per sample: 100 samples of segment 0 and 50 of segment 1

@@ -179,7 +179,6 @@ class NCRF:
         """
         data = data.whiten(self.forward)
         self._theta_for(data)
-        # the metrics are per sample, and hence independent of the norm_factor
         predicted = [self._predict_whitened(covariate) for covariate in data.covariates]
         return {metric.__name__: metric(data.responses, predicted) for metric in metrics}
 

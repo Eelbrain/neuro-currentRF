@@ -646,7 +646,7 @@ class ChampLasso(Solver):
         an explicit grid with cross-validation, and ``'auto'`` derives and
         cross-validates a grid from the data (default). The penalty weighs
         against the average error per sample (see
-        :attr:`~ncrf.RegressionData.norm_factor`), so its meaning does not
+        :class:`~ncrf.RegressionData`), so its meaning does not
         depend on how the data is divided into segments, or into blocks by
         cross-validation.
     n_iter
