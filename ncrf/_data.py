@@ -67,12 +67,10 @@ def _check_scaling(
 def _default_blocks(
         data: DeconvolutionData,
         design: TRFDesign,
-        pad_stim: bool,
 ) -> list[Block]:
-    """The samples of each segment that a dataset covers by default.
+    """The samples of each segment that a dataset covers by default: those whose complete lag window lies inside the stimulus.
 
-    Segments without a sample whose complete lag window lies inside the stimulus
-    are left out, with a warning.
+    Segments without such a sample are left out, with a warning.
 
     Parameters
     ----------
@@ -80,21 +78,16 @@ def _default_blocks(
         Segmented data.
     design
         Design whose lag windows determine which samples are valid.
-    pad_stim
-        Keep all samples (see :meth:`RegressionData.from_data`).
 
     Raises
     ------
     ValueError
         If no samples remain.
     """
-    if pad_stim:
-        drop_start = drop_stop = 0
-    else:
-        # lag_matrix() fills the full time axis with padded lag histories; keep
-        # only samples whose complete lag window lies inside the stimulus
-        drop_start = max(0, max(design.stop_samples) - 1)  # the largest lag
-        drop_stop = max(0, *(-s for s in design.start_samples))
+    # lag_matrix() fills the full time axis with padded lag histories; keep
+    # only samples whose complete lag window lies inside the stimulus
+    drop_start = max(0, max(design.stop_samples) - 1)  # the largest lag
+    drop_stop = max(0, *(-s for s in design.start_samples))
     blocks = [(i, drop_start, n - drop_stop) for i, n in enumerate(data.segment_n_times) if drop_start < n - drop_stop]
     if not blocks:
         raise ValueError("no samples remain after applying lag-validity crop; the segments are shorter than the TRF")
@@ -170,7 +163,7 @@ class RegressionData:
         if data.x.blocks != design.blocks:
             raise ValueError(f"predictors {data.x.names} do not match the design's {[name for block in design.blocks for name in block.names()]}")
         if self.blocks is None:
-            self.blocks = _default_blocks(data, design, False)
+            self.blocks = _default_blocks(data, design)
         else:
             n_times = data.segment_n_times
             for i, start, stop in self.blocks:
@@ -252,7 +245,7 @@ class RegressionData:
         dec_data = DeconvolutionData(x, y, data)
         dec_data.y.check()
         design = TRFDesign.from_data(dec_data, tstart, tstop, basis_stride, basis_std)
-        out = cls(dec_data, design, _default_blocks(dec_data, design, pad_stim))
+        out = cls(dec_data, design, [(i, 0, n) for i, n in enumerate(dec_data.segment_n_times)] if pad_stim else None)
         # y.check() looks at the range across segments, which a channel that is flat in a single segment passes
         for i in out.segment_blocks:
             flat = np.flatnonzero(np.ptp(dec_data.y.segments[i], -1) == 0)
