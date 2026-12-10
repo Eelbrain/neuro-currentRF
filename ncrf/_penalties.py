@@ -2,21 +2,21 @@
 
 Each penalty comes as a pair of functions:
 
-- the penalty itself, ``penalty(x, mu) -> float``, which returns ``mu`` times
+- the penalty itself, ``penalty(x, alpha) -> float``, which returns ``alpha`` times
   the (unweighted) penalty of the coefficients ``x``;
-- its proximal operator, ``prox(z, mu) -> ndarray``, which returns::
+- its proximal operator, ``prox(z, alpha) -> ndarray``, which returns::
 
-      argmin_x  penalty(x, 1) + 1 / (2 * mu) ||x - z|| ** 2
+      argmin_x  penalty(x, 1) + 1 / (2 * alpha) ||x - z|| ** 2
 
 The solver (``_ChampLassoState.run``) binds the penalty weight and passes both
 to :class:`~ncrf._fastac.Fasta`, calling the proximal operator with the
-threshold ``mu * t`` for the FASTA step size ``t``.
+threshold ``alpha * t`` for the FASTA step size ``t``.
 
 A new penalty must follow the same contract, in particular:
 
 - The proximal operator must return a new array, the same shape as ``z``, and
   leave ``z`` unchanged. FASTA derives the subgradient of the penalty from the
-  difference between the two (``(z - prox(z, mu * t)) / t``), which silently
+  difference between the two (``(z - prox(z, alpha * t)) / t``), which silently
   vanishes if they share a buffer.
 - The coefficients have shape ``(n_sources * dc, n_columns)``, with each
   source's ``dc`` orientation components in adjacent rows (see
@@ -29,12 +29,12 @@ import numpy as np
 from ._typing import FloatArray
 
 
-def g(x: FloatArray, mu: float) -> float:
+def g(x: FloatArray, alpha: float) -> float:
     """l1 penalty, used for fixed-orientation sources.
 
     Computes::
 
-        mu * sum_j |x_j|
+        alpha * sum_j |x_j|
 
     over all entries of ``x``.
 
@@ -42,7 +42,7 @@ def g(x: FloatArray, mu: float) -> float:
     ----------
     x
         Coefficients, any shape.
-    mu
+    alpha
         Penalty weight.
 
     Returns
@@ -50,22 +50,22 @@ def g(x: FloatArray, mu: float) -> float:
     float
         Value of the penalty.
     """
-    return mu * np.sum(np.abs(x))
+    return alpha * np.sum(np.abs(x))
 
 
-def shrink(x: FloatArray, mu: float) -> FloatArray:
+def shrink(x: FloatArray, alpha: float) -> FloatArray:
     """Proximal operator of the l1 penalty :func:`g` (soft thresholding).
 
     Computes, entry by entry::
 
-        prox_{mu ||.||_1}(x) = argmin_z  ||z||_1 + 1 / (2 * mu) ||z - x|| ** 2
-                             = sign(x) max(|x| - mu, 0)
+        prox_{alpha ||.||_1}(x) = argmin_z  ||z||_1 + 1 / (2 * alpha) ||z - x|| ** 2
+                             = sign(x) max(|x| - alpha, 0)
 
     Parameters
     ----------
     x
         Coefficients, any shape.
-    mu
+    alpha
         Threshold (the penalty weight times the FASTA step size).
 
     Returns
@@ -74,13 +74,13 @@ def shrink(x: FloatArray, mu: float) -> FloatArray:
         Thresholded coefficients, a new array of the same shape as ``x`` (see
         the module docstring).
     """
-    return np.multiply(np.sign(x), np.maximum(np.abs(x) - mu, 0))
+    return np.multiply(np.sign(x), np.maximum(np.abs(x) - alpha, 0))
 
 
-def g_group(x: FloatArray, mu: float) -> float:
+def g_group(x: FloatArray, alpha: float) -> float:
     """Group (l12) penalty, used for free-orientation sources.
 
-    Computes ``mu * gg(x)`` with::
+    Computes ``alpha * gg(x)`` with::
 
         gg(x) = sum_{i, t} ||x_{s(i), t}||
 
@@ -97,7 +97,7 @@ def g_group(x: FloatArray, mu: float) -> float:
         three orientation components in adjacent rows (see
         ``ForwardModel.source_block``). The groups are formed on a reshaped
         view, so ``x`` is not modified.
-    mu
+    alpha
         Penalty weight.
 
     Returns
@@ -107,19 +107,19 @@ def g_group(x: FloatArray, mu: float) -> float:
     """
     l = x.shape[1]
     x3 = x.reshape(-1, 3, l)
-    return mu * np.sqrt((x3 ** 2).sum(axis=1)).sum()
+    return alpha * np.sqrt((x3 ** 2).sum(axis=1)).sum()
 
 
-def proxg_group(z: FloatArray, mu: float) -> FloatArray:
+def proxg_group(z: FloatArray, alpha: float) -> FloatArray:
     r"""Proximal operator of the group (l12) penalty :func:`g_group`.
 
     Computes::
 
-        prox_{mu gg}(z) = argmin_x  gg(x) + 1 / (2 * mu) ||x - z|| ** 2
+        prox_{alpha gg}(z) = argmin_x  gg(x) + 1 / (2 * alpha) ||x - z|| ** 2
 
     which is group-wise soft thresholding::
 
-        x_s = max(1 - mu / ||z_s||, 0) z_s
+        x_s = max(1 - alpha / ||z_s||, 0) z_s
 
     A group ``s`` is the three orientation components of one source in one
     column of ``z``, so each column is thresholded separately.
@@ -130,7 +130,7 @@ def proxg_group(z: FloatArray, mu: float) -> FloatArray:
         Coefficients, shape ``(3 * n_sources, n_columns)``, with each source's
         three orientation components in adjacent rows (see
         ``ForwardModel.source_block``).
-    mu
+    alpha
         Threshold (the penalty weight times the FASTA step size).
 
     Returns
@@ -141,7 +141,7 @@ def proxg_group(z: FloatArray, mu: float) -> FloatArray:
     """
     z3 = z.reshape(-1, 3, z.shape[1])
     norm = np.sqrt((z3 ** 2).sum(axis=1, keepdims=True))
-    # mu / ||z_s|| for the groups that survive the shrinkage, 1 (a factor of 0) for the rest
+    # alpha / ||z_s|| for the groups that survive the shrinkage, 1 (a factor of 0) for the rest
     ratio = np.ones_like(norm)
-    np.divide(mu, norm, out=ratio, where=norm > mu)
+    np.divide(alpha, norm, out=ratio, where=norm > alpha)
     return ((1 - ratio) * z3).reshape(z.shape)

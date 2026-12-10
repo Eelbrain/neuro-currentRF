@@ -21,7 +21,7 @@ from ._crossvalidation import CrossValidation
 from ._data import RegressionData
 from ._model import NCRFEstimator, NCRFFit
 from ._solvers import ChampLasso, Solver
-from ._typing import MuArg, NoiseArg, ScaleArg
+from ._typing import AlphaArg, NoiseArg, ScaleArg
 
 
 StimulusInput: TypeAlias = NDVar | Sequence[NDVar]
@@ -41,7 +41,7 @@ def fit_ncrf(
         n_iterc: int = 10,
         n_iterf: int = 100,
         scale: ScaleArg = 'spectral',
-        mu: MuArg = 'auto',
+        alpha: AlphaArg = 'auto',
         tol: float = 1e-3,
         verbose: bool = False,
         n_splits: int = 3,
@@ -102,7 +102,7 @@ def fit_ncrf(
         covariate scales across predictor variables; the default) scale. Use
         ``None`` to leave the covariates on their raw scale.
         :attr:`~ncrf.NCRF.h_scaled` undoes the scaling, whichever one is used.
-    mu
+    alpha
         Choice of regularizer parameters. Pass a single value to fit one model, a
         sequence to cross-validate over an explicit grid, or ``'auto'`` to derive a
         search range from the data.
@@ -120,14 +120,14 @@ def fit_ncrf(
         Set to ``0`` to run without :mod:`multiprocessing`, for debugging.
     use_ES
         Use estimation stability criterion :cite:`limEstimationStabilityCrossValidation2016` to
-        choose the best ``mu``. (``False`` by default, see :class:`~ncrf.ChampLasso`).
+        choose the best ``alpha``. (``False`` by default, see :class:`~ncrf.ChampLasso`).
     basis_std
         Standard deviation of the Gaussian basis atoms in seconds
         (default ``0.0085``, approximately 20 ms FWHM).
         The standard deviation (std) is related to the fwmh by:
         :math:`std = fwhm / (2 * (sqrt(2 * log(2))))`.
     solver
-        Solver configuration. When supplied, ``mu``, ``use_ES``, ``tol``,
+        Solver configuration. When supplied, ``alpha``, ``use_ES``, ``tol``,
         ``gamma_update`` and the iteration arguments are ignored; configure them on
         the solver. ``n_splits`` and ``n_workers`` still configure the folds a
         searching solver is scored on.
@@ -236,7 +236,7 @@ def fit_ncrf(
     estimator = NCRFEstimator.from_lead_field(lead_field, noise)
     if solver is None:
         solver = ChampLasso(
-            mu=mu, n_iter=n_iter, n_iterc=n_iterc, n_iterf=n_iterf, tol=tol, use_es=use_ES,
+            alpha=alpha, n_iter=n_iter, n_iterc=n_iterc, n_iterf=n_iterf, tol=tol, use_es=use_ES,
             gamma_update=gamma_update,
         )
 

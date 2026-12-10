@@ -80,7 +80,7 @@ A :class:`~ncrf.Solver` is a configuration for estimating the coefficient
 matrix (the NCRF). A solver that has more than one configuration to choose from
 selects one in :meth:`~ncrf.Solver.search`, using a :class:`~ncrf.CrossValidation`
 configuration describing the folds.
-:class:`~ncrf.ChampLasso` uses it to score its ``mu`` grid, extend the
+:class:`~ncrf.ChampLasso` uses it to score its ``alpha`` grid, extend the
 grid when the winner is on a boundary, and apply the estimation-stability
 criterion. The estimator then fits the selected configuration on all of the data.
 
@@ -106,14 +106,14 @@ controlled independently::
         stim_is_single=True,
     )
     estimator = NCRFEstimator.from_lead_field(lead_field, noise_covariance)
-    solver = ChampLasso(mu="auto", n_iter=30, n_iterc=10, n_iterf=100)
+    solver = ChampLasso(alpha="auto", n_iter=30, n_iterc=10, n_iterf=100)
     result = estimator.fit(
         data,
         solver,
         cv=CrossValidation(n_splits=3),
     )
 
-With a numeric ``mu``, :class:`~ncrf.ChampLasso` exposes a single candidate and
+With a numeric ``alpha``, :class:`~ncrf.ChampLasso` exposes a single candidate and
 the cross-validation step is skipped.
 
 Model and fit report

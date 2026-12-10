@@ -17,7 +17,7 @@ from eelbrain.testing import assert_dataobj_equal
 
 
 @pytest.mark.parametrize(
-    'mu, expected',
+    'alpha, expected',
     [
         (0.1, (0.1,)),
         (1, (1.0,)),
@@ -26,15 +26,15 @@ from eelbrain.testing import assert_dataobj_equal
         (np.array([0.1, 0.2]), (0.1, 0.2)),
     ],
 )
-def test_champ_lasso_candidates(mu, expected):
-    candidates = ChampLasso(mu).candidates(None, None)
-    assert tuple(candidate.mu for candidate in candidates) == expected
+def test_champ_lasso_candidates(alpha, expected):
+    candidates = ChampLasso(alpha).candidates(None, None)
+    assert tuple(candidate.alpha for candidate in candidates) == expected
 
 
-@pytest.mark.parametrize('mu', [[], 'invalid', [0.1, 'invalid']])
-def test_champ_lasso_candidates_invalid(mu):
+@pytest.mark.parametrize('alpha', [[], 'invalid', [0.1, 'invalid']])
+def test_champ_lasso_candidates_invalid(alpha):
     with pytest.raises((TypeError, ValueError)):
-        ChampLasso(mu).candidates(None, None)
+        ChampLasso(alpha).candidates(None, None)
 
 
 def test_champ_lasso_auto_candidates(monkeypatch):
@@ -52,13 +52,25 @@ def test_champ_lasso_auto_candidates(monkeypatch):
 def test_champ_lasso_rejects_invalid_store(store):
     """A misspelled quantity has to be an error rather than silently storing nothing."""
     with pytest.raises(ValueError, match='store='):
-        ChampLasso(mu=0.1, store=store)
+        ChampLasso(alpha=0.1, store=store)
+
+
+def test_champ_lasso_pickle_roundtrip_and_legacy_mu():
+    solver = ChampLasso(alpha=0.1)
+    assert pickle.loads(pickle.dumps(solver)) == solver
+    # a solver pickled by ncrf <= 0.5 carries ``mu`` instead of ``alpha``
+    legacy = ChampLasso(alpha=0.1)
+    state = dict(legacy.__dict__)
+    state['mu'] = state.pop('alpha')
+    object.__setattr__(legacy, '__dict__', state)
+    with pytest.raises(RuntimeError, match="ncrf <= 0.5"):
+        pickle.loads(pickle.dumps(legacy))
 
 
 @pytest.mark.parametrize('gamma_update', ['diagnol', 'Full', '', None, ['full']])
 def test_champ_lasso_rejects_invalid_gamma_update(gamma_update):
     with pytest.raises(ValueError, match='gamma_update='):
-        ChampLasso(mu=0.1, gamma_update=gamma_update)
+        ChampLasso(alpha=0.1, gamma_update=gamma_update)
 
 
 def test_champ_lasso_gamma_update_default_and_candidates():
@@ -86,7 +98,7 @@ def test_ncrf():
     emptyroom = load('emptyroom')
 
     # 1 stimulus
-    result = fit_ncrf(meg, stim, fwd, emptyroom, tstop=0.2, scale='l1', mu=0.0019444, n_iter=3, n_iterc=3, n_iterf=10, compute_explained_variance=True)
+    result = fit_ncrf(meg, stim, fwd, emptyroom, tstop=0.2, scale='l1', alpha=0.0019444, n_iter=3, n_iterc=3, n_iterf=10, compute_explained_variance=True)
     # the fitted model is a reusable NCRF
     assert isinstance(result.model, NCRF)
     # check residual and explained var
@@ -117,7 +129,7 @@ def test_ncrf():
     assert_dataobj_equal(model_2.h, result.model.h)
 
     # test Gaussian basis standard deviation; also opt-in trajectory storage, which is configured on the solver
-    solver = ChampLasso(mu=0.0019444, n_iter=1, n_iterc=1, n_iterf=1, store=('theta', 'gamma', 'sigma_b'))
+    solver = ChampLasso(alpha=0.0019444, n_iter=1, n_iterc=1, n_iterf=1, store=('theta', 'gamma', 'sigma_b'))
     result = fit_ncrf(meg, stim, fwd, emptyroom, tstop=0.2, scale='spectral', solver=solver, basis_std=0.050)
     assert result.solver == solver
     assert set(result.scores) == {'explained_variance', 'l2_error', 'cross_fit', 'weighted_l2_error'}
@@ -130,7 +142,7 @@ def test_ncrf():
     # 2 stimuli, one of them 2-d, l2 normalization
     diff = stim.diff('time')
     stim2 = concatenate([diff.clip(0), diff.clip(max=0)], Categorial('rep', ['on', 'off']))
-    result = fit_ncrf(meg, [stim, stim2], fwd, emptyroom, tstop=[0.2, 0.2], scale='l2', mu=0.0019444, n_iter=3, n_iterc=3, n_iterf=10)
+    result = fit_ncrf(meg, [stim, stim2], fwd, emptyroom, tstop=[0.2, 0.2], scale='l2', alpha=0.0019444, n_iter=3, n_iterc=3, n_iterf=10)
     # check scaling
     np.testing.assert_equal(result.model.design.stim_baseline[0], stim.mean())
     np.testing.assert_equal(result.model.design.stim_scaling[0], stim.std())
@@ -141,7 +153,7 @@ def test_ncrf():
     stim2 = concatenate([diff.clip(0), diff.clip(max=0)], Categorial('rep', ['on', 'off']))
     tstart = [-0.1, 0.1]
     tstop = [0.2, 0.3]
-    result = fit_ncrf(meg, [stim, stim2], fwd, emptyroom, tstart=tstart, tstop=tstop, scale='l2', mu=0.0019444, n_iter=3, n_iterc=3, n_iterf=10)
+    result = fit_ncrf(meg, [stim, stim2], fwd, emptyroom, tstart=tstart, tstop=tstop, scale='l2', alpha=0.0019444, n_iter=3, n_iterc=3, n_iterf=10)
 
     # check residual and explained var
     np.testing.assert_allclose(result.scores['explained_variance'], 0.021442823238037034, rtol=0.001)
@@ -155,12 +167,12 @@ def test_ncrf():
     np.testing.assert_allclose(result.model.h[0].norm('time').norm('source').norm('space'), 6.6065539e-10, rtol=0.001)
 
     # cross-validation
-    result = fit_ncrf(meg, stim, fwd, emptyroom, tstop=0.2, scale='l1', mu='auto', n_iter=1, n_iterc=2, n_iterf=2)
-    np.testing.assert_allclose(result.solver.mu, 0.0203, rtol=0.001)
+    result = fit_ncrf(meg, stim, fwd, emptyroom, tstop=0.2, scale='l1', alpha='auto', n_iter=1, n_iterc=2, n_iterf=2)
+    np.testing.assert_allclose(result.solver.alpha, 0.0203, rtol=0.001)
     result.cv_info()
 
     # test without multiprocessing
-    result_no_mp = fit_ncrf(meg, stim, fwd, emptyroom, tstop=0.2, scale='l1', mu='auto', n_iter=1, n_iterc=2, n_iterf=2, n_workers=0)
+    result_no_mp = fit_ncrf(meg, stim, fwd, emptyroom, tstop=0.2, scale='l1', alpha='auto', n_iter=1, n_iterc=2, n_iterf=2, n_workers=0)
     assert_dataobj_equal(result_no_mp.model.h, result.model.h)
 
 
@@ -179,7 +191,7 @@ def test_ncrf_rank_deficient_noise():
     meg = NDVar(np.einsum('ij,cjt->cit', projector, meg.get_data(('case', 'sensor', 'time'))), (Case, meg.sensor, meg.time))
     emptyroom = NDVar(np.dot(projector, emptyroom.get_data(('sensor', 'time'))), (emptyroom.sensor, emptyroom.time))
 
-    result = fit_ncrf(meg, stim, fwd, emptyroom, tstop=0.2, scale='l1', mu=0.0019444, n_iter=1, n_iterc=1, n_iterf=5)
+    result = fit_ncrf(meg, stim, fwd, emptyroom, tstop=0.2, scale='l1', alpha=0.0019444, n_iter=1, n_iterc=1, n_iterf=5)
     forward = result.model.forward
     assert forward.rank == len(u) - 1
     assert forward.whitening_filter.shape == (len(u) - 1, len(u))
@@ -228,7 +240,7 @@ def test_ncrf_shifted_nonzero_lags():
     np.testing.assert_array_equal(meg_negative.x[:, shift_samples:-shift_samples], meg_0.x[:, lag_samples:])
 
     fit_kwargs = dict(
-        mu=0.001,
+        alpha=0.001,
         tol=0,
         verbose=False,
         n_iter=1,
@@ -262,12 +274,12 @@ def test_ncrf_gamma_update():
     stim = load('stim').sub(time=(0, 5))
     fwd = load('fwd_sol')
     emptyroom = load('emptyroom')
-    kwargs = {'tstop': 0.2, 'scale': 'l1', 'mu': 0.0019444, 'n_iter': 2, 'n_iterc': 3, 'n_iterf': 10}
+    kwargs = {'tstop': 0.2, 'scale': 'l1', 'alpha': 0.0019444, 'n_iter': 2, 'n_iterc': 3, 'n_iterf': 10}
 
     h = {}
     for gamma_update in ('full', 'diagonal', 'scalar'):
         solver = ChampLasso(
-            mu=kwargs['mu'], n_iter=kwargs['n_iter'], n_iterc=kwargs['n_iterc'], n_iterf=kwargs['n_iterf'],
+            alpha=kwargs['alpha'], n_iter=kwargs['n_iter'], n_iterc=kwargs['n_iterc'], n_iterf=kwargs['n_iterf'],
             tol=1e-3, store=('objective', 'gamma'), gamma_update=gamma_update,
         )
         result = fit_ncrf(meg, stim, fwd, emptyroom, **kwargs, solver=solver)

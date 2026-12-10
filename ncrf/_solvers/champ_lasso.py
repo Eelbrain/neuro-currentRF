@@ -14,7 +14,7 @@ from dataclasses import dataclass, field, replace
 from math import log10, sqrt
 from multiprocessing import current_process
 from numbers import Real
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from collections.abc import Sequence
 
 from eelbrain import fmtxt
@@ -28,7 +28,7 @@ from .._fastac import Fasta
 from .._linalg import _inv_sqrtm, _R_tol, compute_gamma, compute_gamma_diagonal, compute_gamma_scalar
 from .._penalties import g, g_group, proxg_group, shrink
 from .._repr import _count_repr, _theta_repr
-from .._typing import FloatArray, GradientFunction, MuArg, ObjectiveFunction
+from .._typing import AlphaArg, FloatArray, GradientFunction, ObjectiveFunction
 from .base import Solver, SolverFit
 
 if TYPE_CHECKING:
@@ -51,7 +51,7 @@ GAMMA_UPDATES = {
 
 #: Champagne iterations for the warm covariance solve at ``theta = 0``, used
 #: wherever a usable ``Sigma_b`` is needed before any FASTA step has run:
-#: the ``mu == 0`` branch of ``run()`` and the grid calibration in ``gradient()``.
+#: the ``alpha == 0`` branch of ``run()`` and the grid calibration in ``gradient()``.
 _N_ITERC_WARM = 30
 
 
@@ -209,7 +209,7 @@ def _mne_seeds(forward: ForwardModel, data: RegressionData) -> tuple[list[FloatA
     """Per-segment Champagne initialization seeds, cached by dataset.
 
     The seeds are a pure function of ``(forward, data)`` and are only ever read,
-    so they are shared: between the ``mu='auto'`` grid derivation and the final
+    so they are shared: between the ``alpha='auto'`` grid derivation and the final
     fit on the same data, and across the candidates a cross-validation worker
     scores on the same folds.
     """
@@ -353,17 +353,17 @@ class _ChampLassoState:
         requested per-iteration quantities into ``history``.
         """
         logger = logging.getLogger(__name__)
-        mu = float(self.solver.mu)
+        alpha = float(self.solver.alpha)
         self._initialize(data)
-        if mu == 0.0:
+        if alpha == 0.0:
             self._solve(data, self.theta, n_iterc=_N_ITERC_WARM)
 
         if self.forward.space:
-            def g_funct(x): return g_group(x, mu)
-            def prox_g(x, t): return proxg_group(x, mu * t)
+            def g_funct(x): return g_group(x, alpha)
+            def prox_g(x, t): return proxg_group(x, alpha * t)
         else:
-            def g_funct(x): return g(x, mu)
-            def prox_g(x, t): return shrink(x, mu * t)
+            def g_funct(x): return g(x, alpha)
+            def prox_g(x, t): return shrink(x, alpha * t)
 
         theta = self.theta
         myname = current_process().name
@@ -446,7 +446,7 @@ class _ChampLassoState:
 
         Runs an unregularized warm covariance solve and returns the magnitude of
         the smooth objective's gradient at ``theta = 0``, used to calibrate the
-        automatic regularization grid. Independent of ``mu``.
+        automatic regularization grid. Independent of ``alpha``.
         """
         self._initialize(data)
         self._solve(data, self.theta, n_iterc=_N_ITERC_WARM)
@@ -526,8 +526,8 @@ class ChampLassoFit(SolverFit):
             :math:`\tfrac{1}{2}\,\mathrm{tr}(\Sigma_b^{-1} r r^\top) + \tfrac{1}{2}\log\det\Sigma_b`.
             This is the Gaussian type-II likelihood cost function that Champagne
             minimizes :cite:p:`das2020neuro`, without the :math:`\ell_1` penalty
-            on the TRF, which makes it comparable across values of ``mu``. It is
-            the criterion by which :class:`ChampLasso` selects ``mu`` in
+            on the TRF, which makes it comparable across values of ``alpha``. It is
+            the criterion by which :class:`ChampLasso` selects ``alpha`` in
             cross-validation.
 
         On the training data (:attr:`NCRFFit.scores`) both reflect how well the
@@ -553,7 +553,7 @@ def select_by_criterion(cv_results: Sequence[CVResult], criterion: str = 'cross-
 
         - ``'cross-fit'``: The smallest cross-fit value (default)
         - ``'l2'``: The smallest l2 error
-        - ``'l2/mu'``: The local minimum in the l2 error with the largest mu, i.e.
+        - ``'l2/alpha'``: The local minimum in the l2 error with the largest alpha, i.e.
           the most regularized one (and hence the smallest TRF); falls back to the
           smallest l2 error when the l2 error has no local minimum
     """
@@ -561,22 +561,22 @@ def select_by_criterion(cv_results: Sequence[CVResult], criterion: str = 'cross-
         return min(cv_results, key=lambda result: result.scores['cross_fit']).solver
     elif criterion == 'l2':
         return min(cv_results, key=lambda result: result.scores['l2_error']).solver
-    elif criterion == 'l2/mu':
-        results = sorted(cv_results, key=lambda result: result.solver.mu)
+    elif criterion == 'l2/alpha':
+        results = sorted(cv_results, key=lambda result: result.solver.alpha)
         peaks, _ = find_peaks([-result.scores['l2_error'] for result in results])  # find local minima
         if len(peaks) > 0:
-            # higher mu -> smaller trf
-            return max((results[peak] for peak in peaks), key=lambda result: result.solver.mu).solver
+            # higher alpha -> smaller trf
+            return max((results[peak] for peak in peaks), key=lambda result: result.solver.alpha).solver
         return min(results, key=lambda result: result.scores['l2_error']).solver
     else:
         raise ValueError(f'{criterion=}')
 
 
-def _select_es_solver(cv_results: Sequence[CVResult], minimum_mu: float) -> ChampLasso | None:
-    """Return the solver at the first ES local minimum above ``minimum_mu``."""
-    results = sorted(cv_results, key=lambda result: result.solver.mu)
+def _select_es_solver(cv_results: Sequence[CVResult], minimum_alpha: float) -> ChampLasso | None:
+    """Return the solver at the first ES local minimum above ``minimum_alpha``."""
+    results = sorted(cv_results, key=lambda result: result.solver.alpha)
     for i, result in enumerate(results[:-1]):
-        if result.solver.mu < minimum_mu:
+        if result.solver.alpha < minimum_alpha:
             continue
         if result.scores['estimation_stability'] < results[i + 1].scores['estimation_stability']:
             return result.solver
@@ -589,7 +589,7 @@ class ChampLasso(Solver):
 
     Parameters
     ----------
-    mu
+    alpha
         Regularizer parameter. A number fits one model, a sequence selects among
         an explicit grid with cross-validation, and ``'auto'`` derives and
         cross-validates a grid from the data (default).
@@ -603,9 +603,9 @@ class ChampLasso(Solver):
         Tolerance factor deciding stopping criterion for the overall algorithm.
         Iteration stops when ``norm(trf_new - trf_old)/norm(trf_old) < tol``.
     use_es
-        Refine the cross-validated ``mu`` with the estimation stability (ES) criterion
+        Refine the cross-validated ``alpha`` with the estimation stability (ES) criterion
         :cite:`limEstimationStabilityCrossValidation2016` (default ``False``): among
-        the candidates with ``mu`` equal or larger to the cross-fit winner, take the
+        the candidates with ``alpha`` equal or larger to the cross-fit winner, take the
         first local minimum of the ``estimation_stability`` score.
     store
         Which per-iteration quantities to keep in :attr:`ChampLassoFit.history`;
@@ -624,7 +624,7 @@ class ChampLasso(Solver):
         (set to zero), the same way for all three.
     """
 
-    mu: MuArg = 'auto'
+    alpha: AlphaArg = 'auto'
     n_iter: int = 30
     n_iterc: int = 10
     n_iterf: int = 100
@@ -640,6 +640,13 @@ class ChampLasso(Solver):
         if not isinstance(self.gamma_update, str) or self.gamma_update not in GAMMA_UPDATES:
             raise ValueError(f"gamma_update={self.gamma_update!r}: expected one of {tuple(GAMMA_UPDATES)}")
 
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        # ncrf <= 0.5 named the regularization parameter ``mu``; such a solver
+        # would otherwise unpickle without an ``alpha`` attribute.
+        if 'mu' in state:
+            raise RuntimeError("this ChampLasso was pickled with an ncrf version that named the regularization parameter 'mu' (ncrf <= 0.5); load it with that version, or re-fit with the current version, which calls it 'alpha'")
+        self.__dict__.update(state)
+
     def without_history(self) -> ChampLasso:
         """Disable all per-iteration storage for cross-validation folds."""
         return replace(self, store=())
@@ -649,9 +656,9 @@ class ChampLasso(Solver):
             data: RegressionData,
             cv: CrossValidation,
     ) -> tuple[ChampLasso, list[CVResult]]:
-        """Resolve ``mu``, and cross-validate unless it is a fixed number."""
+        """Resolve ``alpha``, and cross-validate unless it is a fixed number."""
         candidates = self.candidates(data.forward, data)
-        if _is_number(self.mu):
+        if _is_number(self.alpha):
             return candidates[0], []
         cv_results = crossvalidate(data, candidates, cv)
         # Extend before selecting, so that the estimation-stability criterion is
@@ -662,18 +669,18 @@ class ChampLasso(Solver):
         return self._select(cv_results), cv_results
 
     def _select(self, cv_results: Sequence[CVResult]) -> ChampLasso:
-        """Select ``mu`` by cross-fit, optionally refined by estimation stability."""
+        """Select ``alpha`` by cross-fit, optionally refined by estimation stability."""
         logger = logging.getLogger(__name__)
         solver = select_by_criterion(cv_results, 'cross-fit')
         if not self.use_es:
             return solver
 
-        if solver.mu == max(result.solver.mu for result in cv_results):
-            logger.info(f'\nCVmu is {solver.mu}: could not find mu based on estimation stability criterion\nContinuing with cross-validation only.')
+        if solver.alpha == max(result.solver.alpha for result in cv_results):
+            logger.info(f'\nCross-validated alpha is {solver.alpha}: could not find alpha based on estimation stability criterion\nContinuing with cross-validation only.')
             return solver
-        es_solver = _select_es_solver(cv_results, solver.mu)
+        es_solver = _select_es_solver(cv_results, solver.alpha)
         if es_solver is None:
-            logger.warning('\nNo ES minima found: could not find mu based on estimation stability criterion.\nContinuing with cross-validation only.')
+            logger.warning('\nNo ES minima found: could not find alpha based on estimation stability criterion.\nContinuing with cross-validation only.')
             return solver
         return es_solver
 
@@ -684,50 +691,50 @@ class ChampLasso(Solver):
         """Return one additional decade when the cross-fit winner is on a grid boundary."""
         logger = logging.getLogger(__name__)
         best = select_by_criterion(cv_results, 'cross-fit')
-        mus = [result.solver.mu for result in cv_results]
-        if best.mu == min(mus):
-            if best.mu == 0.0:
+        alphas = [result.solver.alpha for result in cv_results]
+        if best.alpha == min(alphas):
+            if best.alpha == 0.0:
                 return ()  # cannot extend below the unregularized fit
-            new_mus = np.logspace(np.log10(best.mu) - 1, np.log10(best.mu), 4)[:-1]
+            new_alphas = np.logspace(np.log10(best.alpha) - 1, np.log10(best.alpha), 4)[:-1]
             direction = 'left'
-        elif best.mu == max(mus):
-            new_mus = np.logspace(np.log10(best.mu), np.log10(best.mu) + 1, 4)[1:]
+        elif best.alpha == max(alphas):
+            new_alphas = np.logspace(np.log10(best.alpha), np.log10(best.alpha) + 1, 4)[1:]
             direction = 'right'
         else:
             return ()
-        logger.info(f'Best cross-fit mu is {best.mu}: extending range of mu towards the {direction}')
-        return tuple(replace(best, mu=float(mu)) for mu in new_mus)
+        logger.info(f'Best cross-fit alpha is {best.alpha}: extending range of alpha towards the {direction}')
+        return tuple(replace(best, alpha=float(alpha)) for alpha in new_alphas)
 
     def cv_table(self, cv_results: Sequence[CVResult]) -> fmtxt.Table:
-        """Summarize cross-validation scores by ``mu``.
+        """Summarize cross-validation scores by ``alpha``.
 
         Call this on the solver that was selected by :meth:`search`;
         the table marks it among the candidates it was chosen from.
-        The table also warns when its ``mu`` is at the bottom of the grid it was chosen from.
+        The table also warns when its ``alpha`` is at the bottom of the grid it was chosen from.
 
         Parameters
         ----------
         cv_results
             The results the selection was made from.
         """
-        results = sorted(cv_results, key=lambda result: result.solver.mu)
-        best_mu = {criterion: select_by_criterion(cv_results, criterion).mu for criterion in ('cross-fit', 'l2/mu')}
+        results = sorted(cv_results, key=lambda result: result.solver.alpha)
+        best_alpha = {criterion: select_by_criterion(cv_results, criterion).alpha for criterion in ('cross-fit', 'l2/alpha')}
 
         table = fmtxt.Table('lllll')
-        table.cells('mu', 'cross-fit', 'l2-error', 'weighted l2-error', 'ES metric')
+        table.cells('alpha', 'cross-fit', 'l2-error', 'weighted l2-error', 'ES metric')
         table.midrule()
         fmt = '%.5f'
         for result in results:
-            text = fmtxt.stat(result.solver.mu, fmt=fmt)
+            text = fmtxt.stat(result.solver.alpha, fmt=fmt)
             if result.solver == self:
                 text += '*'
             table.cell(text)
-            table.cell(fmtxt.stat(result.scores['cross_fit'], fmt, 1 if result.solver.mu == best_mu['cross-fit'] else 0, 1))
-            table.cell(fmtxt.stat(result.scores['l2_error'], fmt, 1 if result.solver.mu == best_mu['l2/mu'] else 0, 1))
+            table.cell(fmtxt.stat(result.scores['cross_fit'], fmt, 1 if result.solver.alpha == best_alpha['cross-fit'] else 0, 1))
+            table.cell(fmtxt.stat(result.scores['l2_error'], fmt, 1 if result.solver.alpha == best_alpha['l2/alpha'] else 0, 1))
             table.cell(fmtxt.stat(result.scores['weighted_l2_error'], fmt=fmt))
             table.cell(fmtxt.stat(result.scores['estimation_stability'], fmt=fmt))
-        if self.mu == min(result.solver.mu for result in results):
-            table.caption("Warnings: Best mu is smallest mu")
+        if self.alpha == min(result.solver.alpha for result in results):
+            table.caption("Warnings: Best alpha is smallest alpha")
         return table
 
     def candidates(
@@ -735,26 +742,26 @@ class ChampLasso(Solver):
             forward: ForwardModel,
             data: RegressionData,
     ) -> tuple[ChampLasso, ...]:
-        """Resolve ``mu`` into fixed solver configurations."""
-        mu = self.mu
-        if isinstance(mu, str):
-            if mu != 'auto':
-                raise ValueError(f"{mu=}: expected a number, a sequence of numbers, or 'auto'")
+        """Resolve ``alpha`` into fixed solver configurations."""
+        alpha = self.alpha
+        if isinstance(alpha, str):
+            if alpha != 'auto':
+                raise ValueError(f"{alpha=}: expected a number, a sequence of numbers, or 'auto'")
             return self.auto_candidates(forward, data)
-        if _is_number(mu):
-            values = (mu,)
+        if _is_number(alpha):
+            values = (alpha,)
         else:
             try:
-                values = tuple(mu)
+                values = tuple(alpha)
             except TypeError:
-                raise TypeError(f"{mu=}: expected a number, a sequence of numbers, or 'auto'") from None
+                raise TypeError(f"{alpha=}: expected a number, a sequence of numbers, or 'auto'") from None
             if not values:
-                raise ValueError(f"{mu=}: grid must contain at least one value")
+                raise ValueError(f"{alpha=}: grid must contain at least one value")
             if not all(_is_number(value) for value in values):
-                raise TypeError(f"{mu=}: all grid values must be numbers")
+                raise TypeError(f"{alpha=}: all grid values must be numbers")
         if any(value < 0 for value in values):
-            raise ValueError(f"{mu=}: mu must be non-negative")
-        return tuple(replace(self, mu=float(value)) for value in values)
+            raise ValueError(f"{alpha=}: alpha must be non-negative")
+        return tuple(replace(self, alpha=float(value)) for value in values)
 
     def solve(
             self,
@@ -764,8 +771,8 @@ class ChampLasso(Solver):
             verbose: bool = False,
     ) -> ChampLassoFit:
         """Estimate NCRF weights for one whitened dataset."""
-        if not _is_number(self.mu):
-            raise ValueError("ChampLasso.solve() requires a fixed numeric mu; use NCRFEstimator.fit() to resolve a grid or mu='auto'")
+        if not _is_number(self.alpha):
+            raise ValueError("ChampLasso.solve() requires a fixed numeric alpha; use NCRFEstimator.fit() to resolve a grid or alpha='auto'")
         history = ChampLassoHistory(frozenset(self.store))
         state = _ChampLassoState(self, forward)
         state.run(data, history, verbose)
@@ -781,9 +788,9 @@ class ChampLasso(Solver):
             forward: ForwardModel,
             data: RegressionData,
     ) -> tuple[ChampLasso, ...]:
-        """Derive the standard seven-value ``mu`` grid from the data."""
+        """Derive the standard seven-value ``alpha`` grid from the data."""
         state = _ChampLassoState(self, forward)
         gradient = state.gradient(data)
         hi = log10(np.percentile(gradient, 99.0))
-        mus = np.logspace(hi - 2, hi, 7)
-        return tuple(replace(self, mu=float(mu)) for mu in mus)
+        alphas = np.logspace(hi - 2, hi, 7)
+        return tuple(replace(self, alpha=float(alpha)) for alpha in alphas)

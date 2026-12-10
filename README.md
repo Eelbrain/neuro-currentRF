@@ -18,7 +18,7 @@ For a prepared `RegressionData` dataset, the lower-level API is:
 from ncrf import ChampLasso, NCRFEstimator
 
 estimator = NCRFEstimator.from_lead_field(lead_field, noise_covariance)
-solver = ChampLasso(mu='auto', n_iter=30, n_iterc=10, n_iterf=100)
+solver = ChampLasso(alpha='auto', n_iter=30, n_iterc=10, n_iterf=100)
 result = estimator.fit(data, solver)
 ```
 
@@ -32,7 +32,7 @@ returns all requested metrics. Solver-specific state is available as
 ## How to use:
 run
 ```python
-result = fit_ncrf(meg, stim, lead_field, noise_covariance, mu='auto', tstop=1.0, basis_stride=2, n_splits=3, scale='l1')
+result = fit_ncrf(meg, stim, lead_field, noise_covariance, alpha='auto', tstop=1.0, basis_stride=2, n_splits=3, scale='l1')
 ```
 to perform a 3-fold cross-validation and then construct the model for 1s long TRF with the regularization weight among the given range that gives least generalization error. The signature of the ``meg`` and ``stim`` could be as follows:
 

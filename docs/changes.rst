@@ -15,6 +15,16 @@ New features
   :class:`~ncrf.ChampLasso` and :func:`~ncrf.fit_ncrf`. The default, ``'full'``,
   is the unrestricted update.
 
+API changes
+^^^^^^^^^^^
+
+- **The regularization parameter is now** ``alpha``, following scikit-learn,
+  instead of ``mu``: ``fit_ncrf(alpha=...)``, ``ChampLasso(alpha=...)`` and
+  ``result.solver.alpha``. The ``'l2/mu'`` selection criterion is now
+  ``'l2/alpha'``. There is no deprecation period: ``mu=`` raises a
+  ``TypeError``, and fits pickled with an earlier version raise an error on
+  loading; load them with the ncrf version that created them.
+
 Behavior changes
 ^^^^^^^^^^^^^^^^
 

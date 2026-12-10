@@ -254,11 +254,11 @@ lf = eelbrain.load.mne.forward_operator(fwd, src='vol-10',
 # .. note::
 #    This example uses simplified settings to speed up estimation:
 #
-#    1) For this example, we use a fixed regularization parameter (``mu``).
-#    For a real experiment, the optimal ``mu`` can be determined by
-#    cross-validation (set ``mu='auto'``, which is the default).
-#    The optimal ``mu`` will then be stored in ``result.solver.mu``
-#    (this is how the ``mu`` used here was determined).
+#    1) For this example, we use a fixed regularization parameter (``alpha``).
+#    For a real experiment, the optimal ``alpha`` can be determined by
+#    cross-validation (set ``alpha='auto'``, which is the default).
+#    The optimal ``alpha`` will then be stored in ``result.solver.alpha``
+#    (this is how the ``alpha`` used here was determined).
 #
 #    2) The example forces the estimation to stop after fewer iterations than
 #    is recommended (``n_iter``). For stable models, we recommend to use the
@@ -271,8 +271,8 @@ if ncrf_file.exists():
 else:
     result = fit_ncrf(
         meg, [stim1, stim2], lf, noise_cov, tstart=0, tstop=0.5,
-        mu=4.958456130470556e-06, n_iter=5,
-        # mu='auto', n_iter=5,
+        alpha=4.958456130470556e-06, n_iter=5,
+        # alpha='auto', n_iter=5,
     )
     eelbrain.save.pickle(result, ncrf_file)
 result
