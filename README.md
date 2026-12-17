@@ -11,38 +11,19 @@ This repository contains the implementation of our direct TRF estimation algorit
 
 For code examples using real datasets, see the [Example gallery](https://eelbrain.github.io/neuro-currentRF/auto_examples/index.html).
 
-The optimization algorithm is configurable independently of the forward model.
-For a prepared `RegressionData` dataset, the lower-level API is:
+## How to use
+The main entry point is [`fit_ncrf`](https://eelbrain.github.io/neuro-currentRF/generated/ncrf.fit_ncrf.html):
 
 ```python
-from ncrf import ChampLasso, NCRFEstimator
+from ncrf import fit_ncrf
 
-estimator = NCRFEstimator.from_lead_field(lead_field, noise_covariance)
-solver = ChampLasso(mu='auto', n_iter=30, n_iterc=10, n_iterf=100)
-result = estimator.fit(data, solver)
+result = fit_ncrf(meg, stim, lead_field, noise_covariance)
+h = result.model.h  # the estimated TRFs
 ```
 
-All solvers return a common predictive `NCRF` in `result.model`; training explained variance
-is available as `result.scores['explained_variance']`. To score other data,
-`result.model.evaluate(data, [explained_variance, l2_error])` predicts once and
-returns all requested metrics. Solver-specific state is available as
-`result.solver_fit`.
+The [`fit_ncrf` reference](https://eelbrain.github.io/neuro-currentRF/generated/ncrf.fit_ncrf.html) describes how to supply `meg` and `stim` (trials, multiple predictors, items of a `Dataset`) and all options. The [Guide](https://eelbrain.github.io/neuro-currentRF/guide.html) covers normalization and applying a fitted model to new data.
 
-
-## How to use:
-run
-```python
-result = fit_ncrf(meg, stim, lead_field, noise_covariance, mu='auto', tstop=1.0, basis_stride=2, n_splits=3, scale='l1')
-```
-to perform a 3-fold cross-validation and then construct the model for 1s long TRF with the regularization weight among the given range that gives least generalization error. The signature of the ``meg`` and ``stim`` could be as follows:
-
-    [        megA (case, sensor, time),                       megB (case, sensor, time),               ...]
-    [[featA1 (case, time), featA2 (case, time), ...], [featB1 (case, time), featB2 (case, time), ...], ...]
-
-For more options, please look at the docstring. The learned TRF, `h` can be retrieved using:
-```python
-h = result.model.h
-```
+The optimization algorithm is configurable independently of the forward model; the [Architecture](https://eelbrain.github.io/neuro-currentRF/architecture.html) page describes the lower-level API (`RegressionData`, `NCRFEstimator` and solvers such as `ChampLasso`).
 
 ## Results
 We applied the algorithm on a subset of MEG data collected from 17 adults (aged 18-27 years) under an auditory task described in the papers. In short, during the task, the participants listened to `1 min` long segments from an audio-book recording of [The Legend of Sleepy Hollow by Washington Irving](https://librivox.org/the-legend-of-sleepy-hollow-by-washington-irving/), narrated by a male speaker. We consider localizing the TRFs using a total of `6 min` data from each participant. MNE-python 0.14 was used in pre-processing the raw data to automatically detect and discard flat channels, remove  extraneous artifacts, and to band-pass filter the data in the range `1 - 80 Hz`. The six `1 min` long data epochs were then down-sampled to `200 Hz`. As the stimulus variable, we used the speech envelope reflecting the momentary acoustic power, by averaging the auditory spectrogram representation (generated using a model of the 

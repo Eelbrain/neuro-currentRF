@@ -15,6 +15,8 @@ from ncrf.tests.fetch import load, surface_source_space
 
 #: Kernel width small enough that every atom covers only its own center, i.e. the basis is the identity.
 TINY_STD = 1e-5
+#: Regularization of the fits on the 2 trials of the test data (see ``test_ncrf.MU``).
+MU = 0.0019444 / 2
 
 
 @pytest.fixture(scope='module')
@@ -292,18 +294,18 @@ def test_rejects_mismatched_basis(lead_field, surface):
 def test_whiten_swaps_source_basis(lead_field, volume):
     meg = load('meg').sub(time=(0, 1))
     stim = load('stim').sub(time=(0, 1))
-    raw = RegressionData.from_data(list(meg), [[x] for x in stim], 0, 0.1, scale='l1')
+    raw = RegressionData.from_data(meg, stim, 0, 0.1, scale='l1')
     forward = _forward(lead_field)
     basis = SourceBasis.from_source(volume, 0.006, 2)
     forward_basis = _forward(lead_field, basis)
 
     data = raw.whiten(forward)
-    data.responses
+    data._segment_responses
     data_basis = data.whiten(forward_basis)
     # the solver reads the source basis from the dataset's forward model
     assert data_basis.forward is forward_basis
     # the whitening is the same, so the whitened responses are shared
-    assert data_basis.responses is data.responses
+    assert data_basis._segment_responses is data._segment_responses
     assert data_basis.whiten(_forward(lead_field, SourceBasis.from_source(volume, 0.006, 2))) is data_basis
     assert data_basis.whiten(forward) is not data_basis
 
@@ -314,7 +316,7 @@ def test_fit_identity_basis(lead_field, volume):
     meg = load('meg').sub(time=(0, 5))
     stim = load('stim').sub(time=(0, 5))
     emptyroom = load('emptyroom')
-    kwargs = dict(tstop=0.2, scale='l1', mu=0.0019444, n_iter=2, n_iterc=2, n_iterf=5, compute_explained_variance=True)
+    kwargs = dict(tstop=0.2, scale='l1', mu=MU, n_iter=2, n_iterc=2, n_iterf=5, compute_explained_variance=True)
 
     result = fit_ncrf(meg, stim, lead_field, emptyroom, **kwargs)
     result_identity = fit_ncrf(meg, stim, lead_field, emptyroom, source_basis_std=TINY_STD, **kwargs)
@@ -331,25 +333,25 @@ def test_fit_source_basis(lead_field, volume):
     stim = load('stim').sub(time=(0, 5))
     emptyroom = load('emptyroom')
 
-    result = fit_ncrf(meg, stim, lead_field, emptyroom, tstop=0.2, scale='l1', mu=0.0019444, n_iter=2, n_iterc=2, n_iterf=5, source_basis_std=0.006, source_basis_stride=2, compute_explained_variance=True)
+    result = fit_ncrf(meg, stim, lead_field, emptyroom, tstop=0.2, scale='l1', mu=MU, n_iter=2, n_iterc=2, n_iterf=5, source_basis_std=0.006, source_basis_stride=2, compute_explained_variance=True)
     model = result.model
     forward = model.forward
     basis = forward.source_basis
     assert (basis.std, basis.stride, basis.n_atoms) == (0.006, 2, 464)
     # the coefficients and the Champagne source covariances are over the atoms
     assert model.theta.shape == (basis.n_atoms * 3, model.design.n_coefficients)
-    assert all(gamma.shape == (basis.n_atoms, 3, 3) for gamma in result.solver_fit.gamma)
+    assert all(gamma.shape == (basis.n_atoms, 3, 3) for gamma in result.solver_fit.gamma.values())
     # the response function and the explained variance are over the sources
     assert model.h.get_dim('source') == volume
     assert result.voxelwise_explained_variance.get_dim('source') == volume
     assert np.isfinite(result.voxelwise_explained_variance.x).all()
     assert np.isfinite(result.scores['explained_variance'])
     # sensor-space prediction through the lead field of the sources agrees with the whitened one
-    data = RegressionData.from_data(list(meg), [[x] for x in stim], 0, 0.2, scale=None).normalize(model.design)
+    data = RegressionData.from_data(meg, stim, 0, 0.2, scale=None).normalize(model.design)
     prediction = model.predict(data)
     whitened = model.predict(data, whitened=True)
     for y, y_whitened in zip(prediction, whitened):
-        np.testing.assert_allclose(forward.whitening_filter @ y / data.norm_factor, y_whitened, rtol=1e-8, atol=1e-8 * np.abs(y_whitened).max())
+        np.testing.assert_allclose(forward.whitening_filter @ y, y_whitened, rtol=1e-8, atol=1e-8 * np.abs(y_whitened).max())
     assert 'atoms' in repr(model)
 
     model_2 = pickle.loads(pickle.dumps(model, pickle.HIGHEST_PROTOCOL))
