@@ -1,7 +1,7 @@
 # Build Status
-![test-posix](https://github.com/proloyd/neuro-currentRF/actions/workflows/test-posix.yml/badge.svg)
+![test-posix](https://github.com/Eelbrain/neuro-currentRF/actions/workflows/test-posix.yml/badge.svg)
 
-![test-windows](https://github.com/proloyd/neuro-currentRF/actions/workflows/test-windows.yml/badge.svg)
+![test-windows](https://github.com/Eelbrain/neuro-currentRF/actions/workflows/test-windows.yml/badge.svg)
 
 
 # NCRF   
