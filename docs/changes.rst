@@ -1,10 +1,10 @@
 Changes
 =======
 
-.. _changes-unreleased:
+.. _changes-0-6:
 
-Unreleased
-----------
+0.6
+---
 
 New features
 ^^^^^^^^^^^^
@@ -14,6 +14,43 @@ New features
   :cite:t:`wipf2010robust`, with ``gamma_update='diagonal'`` or ``'scalar'`` on
   :class:`~ncrf.ChampLasso` and :func:`~ncrf.fit_ncrf`. The default, ``'full'``,
   is the unrestricted update.
+- **Spatial basis.** With ``source_basis_std``, :func:`~ncrf.fit_ncrf` estimates
+  the response functions over Gaussian atoms on the source space rather than
+  over individual sources, so that the sparsity penalty favors smooth, local
+  patches of activity: the spatial counterpart of the Gaussian basis over TRF
+  lags. Atoms are Gaussian in the Euclidean distance for volume source spaces
+  and in the geodesic distance for cortical surfaces, carry all orientation
+  components of their sources, and never extend across hemispheres. In the
+  component API, construct a :class:`~ncrf.SourceBasis` and pass it to
+  :meth:`~ncrf.NCRFEstimator.from_lead_field`. With a source basis,
+  :attr:`ncrf.NCRF.theta` and :attr:`ncrf.ChampLassoFit.gamma` are over the
+  atoms, whereas :attr:`ncrf.NCRF.h` and the source-wise explained variance
+  remain over the sources.
+  For an MRI scaled from a template brain, ``source_basis_scaling`` measures
+  distances in the template, so that the basis is the same for all MRIs scaled
+  from one template.
+
+API changes
+^^^^^^^^^^^
+
+- ``mu`` **is now relative to the average error per sample**, and no longer depends
+  on the number of trials. To reproduce a result with a ``mu`` coming from ncrf
+  0.5, divide that ``mu`` by the number of trials for ncrf 0.6.
+  ``mu='auto'`` is unaffected, apart from the numeric values it reports.
+- ``tstop`` **is now exclusive**, as in :func:`eelbrain.boosting`: ``tstart=0,
+  tstop=0.5`` at 100 Hz yields 50 lags (0 to 0.49 s) where it used to yield 51.
+- **More flexible cross-validation:** ``n_splits`` also accepts an
+  :class:`eelbrain.Splits` object (see :func:`eelbrain.split_data`).
+- :func:`~ncrf.fit_ncrf` now mirrors :func:`eelbrain.boosting`:
+  ``stim`` takes a list of trials for each predictor, and a data can be supplied
+  through the ``data`` argument as :class:`eelbrain.Dataset`.
+- :meth:`~ncrf.RegressionData.from_data` takes the same
+  input layout as :func:`eelbrain.boosting` and lost its ``stim_is_single``
+  argument; ``samples`` and ``timeslice()`` are replaced by ``blocks`` and
+  :meth:`~ncrf.RegressionData.subset`; :class:`~ncrf.CrossValidation` takes
+  ``splits`` instead of ``n_splits``.
+- :attr:`ncrf.ChampLassoFit.gamma`, like :attr:`ncrf.ChampLassoFit.sigma_b`, is
+  a dictionary keyed by the index of the data segment.
 
 API changes
 ^^^^^^^^^^^
@@ -28,6 +65,8 @@ API changes
 Behavior changes
 ^^^^^^^^^^^^^^^^
 
+- **Fit metrics are averages per sample**, in the units of the whitened
+  responses (as is :meth:`~ncrf.NCRF.predict` with ``whitened=True``).
 - **Champagne updates now prune negligible sources.** After every covariance
   update, including the default ``gamma_update='full'``, a source whose
   ``trace(Gamma_i)`` falls below a relative tolerance (about ``2e-14``) of the
@@ -36,11 +75,32 @@ Behavior changes
   the fit. Previously, the ``'full'`` update depended only on each source's own
   lead field and coefficients. Fits in which a source's covariance falls this far
   below the strongest one can differ from earlier versions.
+- **Held-out scores are not comparable with ncrf 0.5.** The default validation
+  windows are slightly longer (5% of each segment, where 0.5 used
+  ``0.05 / 1.05``, i.e., 4.76%), so the cross-validation scores are averages
+  over different held-out samples. This shifts them by an amount that depends
+  on the data, but is nearly the same for every ``mu``.
+  ``validate=0.05 / 1.05`` reproduces the earlier windows to within one sample.
+- The ``'spectral'`` scale is now the spectral norm of all segments' covariates
+  together per sample (previously, the average of each segment's spectral norm),
+  so that it does not depend on how the data is divided into segments. Its value
+  differs from that of ncrf 0.5, and so does the scale of ``h`` (but not of
+  ``h_scaled``).
+
+Bug fixes
+^^^^^^^^^
+
+- The ncrf version recorded in :attr:`ncrf.NCRFFit.execution_context` is now
+  ``ncrf.__version__``. Previously it came from the installed distribution's
+  metadata, which in an editable install is fixed at installation and does not
+  follow later commits.
 
 .. _changes-0-5:
 
 0.5
 ---
+
+.. _changes-0-5-bug-fixes:
 
 Bug fixes
 ^^^^^^^^^
@@ -55,13 +115,13 @@ Bug fixes
   scratch buffer across segments without resetting it, so from the second segment
   on the baseline residual was computed with the last source's weights still
   zeroed, corrupting every per-source value.
-- **``use_ES=True`` depended on the order in which workers returned.** The guard
+- ``use_ES=True`` **depended on the order in which workers returned.** The guard
   for "the cross-fit winner is already the largest ``mu``" compared it with the
   last element of the unordered result list instead of the largest ``mu``, so
   estimation-stability refinement was skipped or applied inconsistently from run
   to run. Selection is now order-independent, and the ``mu`` grid is extended
   before the criterion is applied, so it sees the complete search range.
-- **:attr:`ncrf.NCRF.h_scaled` undid the covariate scaling in the wrong
+- :attr:`ncrf.NCRF.h_scaled` **undid the covariate scaling in the wrong
   direction.** The covariates are divided by the scale, so restoring stimulus
   units requires dividing ``h`` by it as well, but ``h_scaled`` multiplied
   instead. Values obtained with ``normalize='l1'`` or ``normalize='l2'`` were
@@ -177,7 +237,7 @@ fitted model is applied to new data (see :doc:`guide`).
   (so they must not be modified in place while it is in use).
 - :attr:`ncrf.NCRF.h_scaled` now also undoes spectral scaling; previously ``h``
   from a post-normalized fit was not in stimulus units. (The direction of the
-  correction was also wrong; see `Bug fixes`_.)
+  correction was also wrong; see :ref:`changes-0-5-bug-fixes`.)
 - Spectral scaling is now also applied to data with a single covariate channel,
   which changes the scale of ``h`` (but not of ``h_scaled``) for such fits. Since
   ``mu`` regularizes coefficients on the covariate scale, values tuned before this

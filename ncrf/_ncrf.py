@@ -1,9 +1,8 @@
 """High-level orchestration for preparing inputs and fitting an NCRF model.
 
-This module is the public entrypoint for the library. It normalizes the
-different supported input layouts, derives stimulus scaling metadata, prepares
-:class:`RegressionData`, and then delegates candidate selection and fitting to
-:class:`NCRFEstimator`.
+This module is the public entrypoint for the library. It prepares
+:class:`RegressionData` from the inputs, and then delegates candidate selection
+and fitting to :class:`NCRFEstimator`.
 """
 # Authors: Proloy Das <email:proloyd94@gmail.com>
 #          Christian Brodbeck <email:brodbecc@mcmaster.ca>
@@ -11,27 +10,21 @@ different supported input layouts, derives stimulus scaling metadata, prepares
 # License: BSD (3-clause)
 from __future__ import annotations
 
-import collections
 from collections.abc import Sequence
-from typing import TypeAlias
 
-from eelbrain import NDVar
+from eelbrain import Datalist, Dataset, NDVar, Splits
 
 from ._crossvalidation import CrossValidation
 from ._data import RegressionData
 from ._model import NCRFEstimator, NCRFFit
 from ._solvers import ChampLasso, Solver
+from ._source_basis import ScalingArg, SourceBasis
 from ._typing import AlphaArg, NoiseArg, ScaleArg
 
 
-StimulusInput: TypeAlias = NDVar | Sequence[NDVar]
-TrialStimulusInput: TypeAlias = StimulusInput | Sequence[StimulusInput]
-MegInput: TypeAlias = NDVar | Sequence[NDVar]
-
-
 def fit_ncrf(
-        meg: MegInput,
-        stim: TrialStimulusInput,
+        meg: NDVar | list[NDVar] | str,
+        stim: NDVar | Datalist | str | Sequence[NDVar | list[NDVar] | str],
         lead_field: NDVar,
         noise: NoiseArg,
         tstart: float | Sequence[float] = 0,
@@ -44,13 +37,18 @@ def fit_ncrf(
         alpha: AlphaArg = 'auto',
         tol: float = 1e-3,
         verbose: bool = False,
-        n_splits: int = 3,
+        n_splits: int | Splits = 3,
         n_workers: int | None = None,
+        validate: float | None = None,
         use_ES: bool = False,
         basis_std: float = 0.0085,
         solver: Solver | None = None,
+        source_basis_std: float | None = None,
+        source_basis_stride: int = 1,
+        source_basis_scaling: ScalingArg = None,
         compute_explained_variance: bool = False,
         gamma_update: str = 'full',
+        data: Dataset | None = None,
 ) -> NCRFFit:
     r"""One shot function for cortical TRF localization.
 
@@ -63,13 +61,12 @@ def fit_ncrf(
         Observed data. A single contiguous segment can be passed as an
         :class:`eelbrain.NDVar` with ``sensor`` and ``time`` dimensions, equal-length
         trials can be packed into an NDVar with a ``case`` dimension, and unequal-length
-        segments can be supplied as a sequence (e.g., :class:`list` of
-        :class:`eelbrain.NDVar`).
+        trials can be supplied as a :class:`list` of :class:`eelbrain.NDVar`.
     stim
-        One or more predictors corresponding to each item in ``meg``. Predictors can
-        be supplied as one NDVar per segment or as nested sequences when each segment
-        has multiple predictors. Individual predictors may have only a ``time`` axis or
-        one additional feature dimension before ``time``.
+        Predictors, matching the layout of ``meg`` in trials and case/time axis.
+        With ``meg=[meg_trial_1, meg_trial_2, ...]``, use
+        ``stim=[[stim_1_trial_1, stim_1_trial_2]]`` or
+        ``stim=[[stim_1_trial_1, stim_1_trial_2, ...], [stim_2_trial_1, ...], ...]``.
     lead_field
         Forward solution a.k.a. lead-field matrix.
     noise
@@ -82,8 +79,9 @@ def fit_ncrf(
         Start of the TRF in seconds. A scalar applies to all predictors; a sequence
         specifies one start time per predictor.
     tstop
-        Stop of the TRF in seconds. A scalar applies to all predictors; a sequence
-        specifies one stop time per predictor.
+        Stop of the TRF in seconds (exclusive, like ``tstop`` of an
+        :class:`eelbrain.UTS`; see :func:`eelbrain.trf.lag_window`). A scalar
+        applies to all predictors; a sequence specifies one stop time per predictor.
     basis_stride
         Spacing between neighboring Gabor atoms, in samples: with the default of
         ``1`` the atoms are one sample apart, and larger values make the basis
@@ -98,14 +96,16 @@ def fit_ncrf(
         Normalization applied before model fitting: each predictor's mean is
         subtracted, and the covariates are divided by the ``'l2'`` (standard
         deviation of ``stim``), ``'l1'`` (mean absolute deviation of ``stim``) or
-        ``'spectral'`` (average spectral norm of the covariates, which equalizes
+        ``'spectral'`` (spectral norm of the covariates per sample, which equalizes
         covariate scales across predictor variables; the default) scale. Use
         ``None`` to leave the covariates on their raw scale.
         :attr:`~ncrf.NCRF.h_scaled` undoes the scaling, whichever one is used.
     alpha
         Choice of regularizer parameters. Pass a single value to fit one model, a
         sequence to cross-validate over an explicit grid, or ``'auto'`` to derive a
-        search range from the data.
+        search range from the data. The penalty weighs against the average error
+        per sample. To reproduce a fixed ``mu`` from ncrf 0.4 on data with
+        several trials of equal length, divide it by the number of trials.
     tol
         Tolerance factor deciding stopping criterion for the overall algorithm. The iterations
         are stooped when ``norm(trf_new - trf_old)/norm(trf_old) < tol`` condition is met.
@@ -113,11 +113,21 @@ def fit_ncrf(
     verbose
         If True prints intermediate results, by default False.
     n_splits
-        Number of cross-validation folds. By default it uses 3-fold cross-validation.
+        Number of cross-validation folds (default 3): the last ``n_splits``
+        windows of every segment are held out one at a time for validation,
+        and the candidates are fit to the data preceding the window (see
+        :class:`~ncrf.CrossValidation`). Alternatively, an
+        :class:`eelbrain.Splits` object, e.g. one that holds out whole
+        segments (``split='case'`` in :func:`eelbrain.split_data`).
     n_workers
         Number of worker processes for cross-validation. If ``None``, derive it
         from Eelbrain's ``n_workers`` setting (see :func:`eelbrain.configure`).
         Set to ``0`` to run without :mod:`multiprocessing`, for debugging.
+    validate
+        Length of each validation window as proportion of the samples with a
+        complete lag window in each segment (default 0.05, i.e., 5%). Only
+        applies when ``n_splits`` is the number of folds; a
+        :class:`eelbrain.Splits` object defines its own validation sets.
     use_ES
         Use estimation stability criterion :cite:`limEstimationStabilityCrossValidation2016` to
         choose the best ``alpha``. (``False`` by default, see :class:`~ncrf.ChampLasso`).
@@ -129,14 +139,32 @@ def fit_ncrf(
     solver
         Solver configuration. When supplied, ``alpha``, ``use_ES``, ``tol``,
         ``gamma_update`` and the iteration arguments are ignored; configure them on
-        the solver. ``n_splits`` and ``n_workers`` still configure the folds a
-        searching solver is scored on.
+        the solver. ``n_splits``, ``n_workers`` and ``validate`` still configure the
+        folds a searching solver is scored on.
+    source_basis_std
+        Standard deviation of Gaussian atoms over the source space in meters, to
+        estimate the response functions as sums of smooth, local patches of
+        activity (see :class:`~ncrf.SourceBasis`). By default (``None``), they are
+        estimated for each source.
+    source_basis_stride
+        Spacing between neighboring source basis atoms, in grid steps (see
+        :meth:`~ncrf.SourceBasis.from_source`); only valid with
+        ``source_basis_std``.
+    source_basis_scaling
+        For an MRI that is a scaled template brain (e.g., fsaverage scaled with
+        :func:`mne.scale_mri`), its scale factor(s), so that
+        ``source_basis_std`` is in meters of the template brain (see
+        :meth:`~ncrf.SourceBasis.from_source`); only valid with
+        ``source_basis_std``.
     compute_explained_variance
         Compute explained variance by source/voxel.
     gamma_update
         Parameterization of the source covariances learned in the Champagne
         iterations: ``'full'`` (unrestricted, the default), ``'diagonal'`` or
         ``'scalar'`` (see :class:`~ncrf.ChampLasso`).
+    data
+        If provided, ``meg`` and ``stim`` can be specified as strings for items
+        in ``data``.
 
     Returns
     -------
@@ -168,14 +196,20 @@ def fit_ncrf(
 
         fit_ncrf(y, [x_attended, x_unattended], fwd, cov)
 
-    Multiple data segments can also be specified as list. E.g., if ``y1`` and
-    ``y2`` are responses to stimuli ``x1`` and ``x2``, respoectively::
+    Trials of unequal length are specified as lists, with one list of trials for
+    each predictor. E.g., if ``y1`` and ``y2`` are responses to stimuli ``x1`` and
+    ``x2``, respectively::
 
-        fit_ncrf([y1, y2], [x1, x2], fwd, cov)
+        fit_ncrf([y1, y2], [[x1, x2]], fwd, cov)
 
     And with multiple predictors::
 
-        fit_ncrf([y1, y2], [[x1_attended, x1_unattended], [x2_attended, x2_unattended]], fwd, cov)
+        fit_ncrf([y1, y2], [[x1_attended, x2_attended], [x1_unattended, x2_unattended]], fwd, cov)
+
+    With the data in a :class:`eelbrain.Dataset`, ``meg`` and ``stim`` can be
+    the names of its items::
+
+        fit_ncrf('meg', ['attended', 'unattended'], fwd, cov, data=data)
 
     For complete workflows, see the gallery examples
     :ref:`Volume Source Example <sphx_glr_auto_examples_00_example-vol-src.py>`
@@ -187,53 +221,20 @@ def fit_ncrf(
     .. bibliography::
         :cited:
     """
-    # make meg/stim representation uniform:
-    meg_trials = []  # [trial_1, trial_2, ...]
-    stim_trials = []  # [[trial_1_stim_1, trial_1_stim_2, ...], ...]
-    if isinstance(meg, NDVar):
-        meg_list = [meg]
-        stim_list = [stim]
-    elif isinstance(meg, collections.abc.Sequence):
-        if len(stim) != len(meg):
-            raise ValueError(f"{meg=}, {stim=}: different length")
-        meg_list = list(meg)
-        stim_list = list(stim)
-    else:
-        raise TypeError(f"meg={meg!r}")
-    stim_is_single = None
-    for meg_chunk, stim_chunk in zip(meg_list, stim_list):
-        if meg_chunk.has_case:
-            n_trials = len(meg_chunk)
-            meg_trials.extend(meg_chunk)
-        else:
-            n_trials = 0
-            meg_trials.append(meg_chunk)
+    if source_basis_std is None and source_basis_stride != 1:
+        raise ValueError(f"{source_basis_stride=} without source_basis_std: the stride only applies to a source basis")
+    if source_basis_std is None and source_basis_scaling is not None:
+        raise ValueError(f"{source_basis_scaling=} without source_basis_std: the scaling only applies to a source basis")
 
-        if stim_is_single is None:
-            stim_is_single = isinstance(stim_chunk, NDVar)
-        elif stim_is_single != isinstance(stim_chunk, NDVar):
-            raise ValueError(f"{stim=}: inconsistent element types (NDVar/list)")
-
-        if stim_is_single:
-            stim_chunk = [stim_chunk]
-
-        if n_trials:
-            if not all(s.has_case and len(s) == n_trials for s in stim_chunk):
-                raise ValueError(f"{meg=}, {stim=}: inconsistent number of cases")
-            stim_trials.extend(zip(*stim_chunk))
-        else:
-            if any(s.has_case for s in stim_chunk):
-                raise ValueError(f"{meg=}, {stim=}: inconsistent case dimensions")
-            stim_trials.append(stim_chunk)
-
-    ds = RegressionData.from_data(
-        meg_trials, stim_trials, tstart, tstop, basis_stride,
-        scale, stim_is_single, basis_std=basis_std,
-    )
+    ds = RegressionData.from_data(meg, stim, tstart, tstop, basis_stride, scale, basis_std=basis_std, data=data)
 
     # the estimator trims the forward model to the noise channels, and its fit()
     # trims further to the sensors of the data
-    estimator = NCRFEstimator.from_lead_field(lead_field, noise)
+    if source_basis_std is None:
+        source_basis = None
+    else:
+        source_basis = SourceBasis.from_source(lead_field.get_dim('source'), source_basis_std, source_basis_stride, source_basis_scaling)
+    estimator = NCRFEstimator.from_lead_field(lead_field, noise, source_basis)
     if solver is None:
         solver = ChampLasso(
             alpha=alpha, n_iter=n_iter, n_iterc=n_iterc, n_iterf=n_iterf, tol=tol, use_es=use_ES,
@@ -243,7 +244,7 @@ def fit_ncrf(
     return estimator.fit(
         ds,
         solver,
-        cv=CrossValidation(n_splits, n_workers),
+        cv=CrossValidation(n_splits, n_workers, validate),
         verbose=verbose,
         compute_explained_variance=compute_explained_variance,
     )

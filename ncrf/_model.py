@@ -16,7 +16,8 @@ import time
 from typing import Any
 from collections.abc import Sequence
 
-from eelbrain import ExecutionContext, NDVar, Sensor, UTS, fmtxt
+from eelbrain import ExecutionContext, NDVar, Sensor, Splits, UTS, fmtxt
+from eelbrain.trf import package_values
 import numpy as np
 
 from ._crossvalidation import CrossValidation, CVResult
@@ -27,12 +28,13 @@ from ._metrics import Metric, explained_variance, l2_error, merge_scores
 from ._pickle import pickle_state
 from ._repr import _count_repr, _forward_summary
 from ._solvers import Solver, SolverFit
+from ._source_basis import SourceBasis
 from ._typing import FloatArray, NoiseArg
 
 
-#: Layout of the NCRF pickle state; bump on incompatible attribute changes.
+#: Layout of the NCRF pickle state (including the design); bump on incompatible attribute changes.
 #: Pre-0.5 pickles carry no stamp and load as version 0.
-_PICKLE_VERSION = 1
+_PICKLE_VERSION = 2
 
 
 class NCRF:
@@ -51,9 +53,11 @@ class NCRF:
     theta
         Fitted NCRF coefficients over the Gaussian basis, shape
         ``(source, stimulus * lag)``: rows are the source dipoles in
-        lead-field order (orientation varying fastest), columns are
-        the predictors of :attr:`design` concatenated, each ordered by stimulus
-        with lag varying fastest.
+        lead-field order (orientation varying fastest), or the atoms of the
+        forward model's :class:`~ncrf.SourceBasis` if it has one (see
+        :meth:`ForwardModel.expand`); columns are the predictors of
+        :attr:`design` concatenated, each ordered by stimulus with lag varying
+        fastest.
     design
         Stimulus, basis, and normalization metadata of the data the model was fit
         on, including the TRF timing (``design.tstart``, ``design.tstep``,
@@ -108,7 +112,7 @@ class NCRF:
         return np.dot(self.forward.whitened_lead_field, self.theta)
 
     def _predict_whitened(self, covariate: FloatArray) -> FloatArray:
-        """Predicted whitened sensor data for one trial's covariate matrix."""
+        """Predicted whitened sensor data for one block's covariate matrix, in the units of :attr:`RegressionData.responses`."""
         return np.dot(self._whitened_projection, covariate.T)
 
     def predict(
@@ -129,27 +133,26 @@ class NCRF:
             the same normalization (apply :meth:`~ncrf.RegressionData.normalize`
             with :attr:`design`).
         whitened
-            Predict in the whitened, variance-normalized sensor space the model is
-            fit in, i.e. the space :meth:`evaluate` scores in, rather than in the
-            units of the original M/EEG data.
+            Predict in the whitened sensor space the model is fit in, i.e. the
+            space :meth:`evaluate` scores in and the units of the whitened
+            :attr:`RegressionData.responses`, rather than in the units of the
+            original M/EEG data.
 
         Returns
         -------
         list
-            Predicted arrays, one per segment, each shaped
+            Predicted arrays, one per block of ``data``, each shaped
             ``(n_sensors, n_samples)`` (``(rank, n_samples)`` when ``whitened``,
-            see :class:`~ncrf.ForwardModel`); column ``i`` is the prediction for
-            time sample ``data.samples[i]`` of the segment.
+            see :class:`~ncrf.ForwardModel`).
         """
         _assert_sensors_equal(data.sensor_dim.names, self.forward.sensor.names, 'data', 'forward model')
         theta = self._theta_for(data)
         if whitened:
             return [self._predict_whitened(covariate) for covariate in data.covariates]
-        # Predicting through the un-whitened lead field, and undoing the norm_factor
-        # by which both MEG and covariates were divided, puts the prediction back into
-        # the units of the M/EEG data the dataset was built from.
-        source = np.dot(self.forward.lead_field, theta) / self.forward.lead_field_scaling
-        return [np.dot(source, covariate.T) * data.norm_factor for covariate in data.covariates]
+        # Predicting through the un-whitened lead field puts the prediction back
+        # into the units of the M/EEG data the dataset was built from.
+        source = np.dot(self.forward.lead_field, self.forward.expand(theta)) / self.forward.lead_field_scaling
+        return [np.dot(source, covariate.T) for covariate in data.covariates]
 
     def evaluate(
             self,
@@ -176,9 +179,8 @@ class NCRF:
         """
         data = data.whiten(self.forward)
         self._theta_for(data)
-        observed = [meg for meg, _ in data]
-        predicted = [self._predict_whitened(covariate) for _, covariate in data]
-        return {metric.__name__: metric(observed, predicted) for metric in metrics}
+        predicted = [self._predict_whitened(covariate) for covariate in data.covariates]
+        return {metric.__name__: metric(data.responses, predicted) for metric in metrics}
 
     def voxelwise_explained_variance(self, data: RegressionData) -> NDVar:
         """Compute each source's contribution to explained variance.
@@ -187,9 +189,17 @@ class NCRF:
         :meth:`predict`).
         """
         data = data.whiten(self.forward)
-        theta = self._theta_for(data)
-        W_leadfield = self.forward.whitened_lead_field
+        forward = self.forward
+        theta = forward.expand(self._theta_for(data))
+        if forward.source_basis is None:
+            W_leadfield = forward.whitened_lead_field
+        else:
+            # the contributions are per source, so they need the lead field of the
+            # sources rather than that of the atoms the solver sees
+            W_leadfield = np.dot(forward.whitening_filter, forward.lead_field) / forward.lead_field_scaling
         temp = np.zeros(len(self.forward.source))
+        # like explained_variance(): the variance ratio of each block is averaged
+        # over sensors, and over blocks weighted by their number of samples
         for meg, covariate in data:
             total_var = np.var(meg, axis=1)
             y_full = meg - self._predict_whitened(covariate)
@@ -200,9 +210,9 @@ class NCRF:
                 block = self.forward.source_block(i)
                 contribution = np.dot(np.dot(W_leadfield[:, block], theta[block]), covariate.T)
                 y_i = y_full + contribution
-                temp[i] += np.nansum((np.var(y_i, axis=1) - base_var) / total_var) / meg.shape[0]
+                temp[i] += np.nansum((np.var(y_i, axis=1) - base_var) / total_var) / meg.shape[0] * meg.shape[1]
 
-        return NDVar(temp / len(data), self.forward.source)
+        return NDVar(temp / data.n_samples, self.forward.source)
 
     @cached_property
     def h(self) -> NDVar | list[NDVar]:
@@ -219,23 +229,25 @@ class NCRF:
         design = self.design
         space = self.forward.space
         source_dims = (self.forward.source, space) if space else (self.forward.source,)
+        theta = self.forward.expand(self.theta)
 
         h = []
         start = 0
-        for basis, stim_len, dim, name, tstart in zip(design.basis, design.stim_lens, design.stim_dims, design.stim_names, design.tstart):
+        for basis, block, start_sample in zip(design.basis, design.blocks, design.start_samples):
             # Index corresponding theta; theta shape: (source, stimulus * lag)
-            stop = start + basis.shape[1] * stim_len
-            x = self.theta[:, start:stop]
+            stop = start + basis.shape[1] * block.n_rows
+            x = theta[:, start:stop]
             start = stop
 
             # Reshape to (stimulus, source, lag)
-            x = x.reshape((self.theta.shape[0], stim_len, -1)).swapaxes(0, 1)
+            x = x.reshape((theta.shape[0], block.n_rows, -1)).swapaxes(0, 1)
             x = np.dot(x, basis.T) / self.forward.lead_field_scaling
 
-            # Package in NDVar
-            lag_dim = UTS(tstart, design.tstep, x.shape[-1])
-            dims = (dim, *source_dims, lag_dim) if dim else (*source_dims, lag_dim)
-            h.append(NDVar(x.reshape([len(d) for d in dims]), dims, name=name))
+            # Package in NDVar, on the time axis of the lags the basis was built on
+            # (tstart rounded to the sample grid, see eelbrain.trf.lag_window)
+            lag_dim = UTS(start_sample * design.tstep, design.tstep, x.shape[-1])
+            dims = (*block.dims, *source_dims, lag_dim)
+            h.append(NDVar(x.reshape([len(d) for d in dims]), dims, name=block.name))
 
         if design.stim_is_single:
             return h[0]
@@ -250,10 +262,11 @@ class NCRF:
         ``scale``. Identical to :attr:`~ncrf.NCRF.h` when the covariates were not
         scaled.
         """
-        if self.design.stim_scaling is None:
+        design = self.design
+        if design.stim_scaling is None:
             return self.h
-        scaling = self.design.per_predictor(self.design.stim_scaling)
-        if self.design.stim_is_single:
+        scaling = package_values(design.blocks, design.stim_scaling)
+        if design.stim_is_single:
             return self.h / scaling[0]
         return [h / s for h, s in zip(self.h, scaling)]
 
@@ -332,6 +345,9 @@ class NCRFEstimator:
         Channel names of ``noise_covariance``, in its order: a subset of the
         lead field's channels. Alignment to the data's channels happens by name
         when the forward model is derived.
+    source_basis
+        Spatial basis over the lead field's sources, passed on to every derived
+        forward model (``None`` to estimate coefficients for each source).
 
     Notes
     -----
@@ -349,6 +365,7 @@ class NCRFEstimator:
     lead_field: NDVar | None = None
     noise_covariance: FloatArray | None = None
     noise_channels: Sequence[str] | None = None
+    source_basis: SourceBasis | None = None
 
     @cached_property
     def _forwards(self) -> dict[tuple[str, ...], ForwardModel]:
@@ -359,7 +376,12 @@ class NCRFEstimator:
         return pickle_state(self)
 
     @classmethod
-    def from_lead_field(cls, lead_field: NDVar, noise_covariance: NoiseArg) -> NCRFEstimator:
+    def from_lead_field(
+            cls,
+            lead_field: NDVar,
+            noise_covariance: NoiseArg,
+            source_basis: SourceBasis | None = None,
+    ) -> NCRFEstimator:
         """Construct from a lead-field :class:`~eelbrain.NDVar` and noise covariance.
 
         Parameters
@@ -375,20 +397,28 @@ class NCRFEstimator:
             be a subset of the lead field's channels (channels dropped from the
             noise, e.g. bad channels, are simply excluded from fitting), whereas
             noise for a channel without a lead field is an error.
+        source_basis
+            Spatial basis over the lead field's sources (see
+            :meth:`SourceBasis.from_source`); ``None`` to estimate coefficients
+            for each source.
 
         Raises
         ------
         ValueError
             If the noise has channels that are not in the lead field. Whitening
             requires a noise estimate for every fitted channel, so noise for a
-            channel without a lead field is a sign of misaligned inputs.
+            channel without a lead field is a sign of misaligned inputs. Also if
+            ``source_basis`` is defined over a different number of sources.
         """
         noise_cov, noise_names = _noise_covariance(noise_covariance)
         sensor_names = set(lead_field.get_dim('sensor').names)
         extra = [name for name in noise_names if name not in sensor_names]
         if extra:
             raise ValueError(f"noise covariance channels missing from the lead field: {extra}; the noise sensors must be a subset of the lead field's sensors")
-        return cls(lead_field, noise_cov.astype(np.float64), noise_names)
+        n_sources = len(lead_field.get_dim('source'))
+        if source_basis is not None and source_basis.n_sources != n_sources:
+            raise ValueError(f"source_basis over {source_basis.n_sources} sources; should be over the {n_sources} sources of the lead field")
+        return cls(lead_field, noise_cov.astype(np.float64), noise_names, source_basis)
 
     def _forward_for(self, sensor: Sensor) -> ForwardModel:
         """Whitened forward-model state for exactly ``sensor``'s channels.
@@ -424,21 +454,24 @@ class NCRFEstimator:
         else:
             g = lead_field.get_data(dims=('sensor', 'source')).astype(np.float64)
             space = None
-        forward = self._forwards[tuple(names)] = ForwardModel(g, noise_cov, lead_field.get_dim('source'), lead_field.get_dim('sensor'), space)
+        forward = self._forwards[tuple(names)] = ForwardModel(g, noise_cov, lead_field.get_dim('source'), lead_field.get_dim('sensor'), space, self.source_basis)
         return forward
 
     def __repr__(self) -> str:
         if self.lead_field is None:
             return f'<{type(self).__name__}>'
         orientation = 'free' if self.lead_field.has_dim('space') else 'fixed'
-        return f"<{type(self).__name__}: {_count_repr(len(self.lead_field.get_dim('source')), 'source')}, {_count_repr(len(self.lead_field.get_dim('sensor')), 'sensor')}, {orientation} orientation, {_count_repr(len(self.noise_channels), 'noise channel')}>"
+        sources = _count_repr(len(self.lead_field.get_dim('source')), 'source')
+        if self.source_basis is not None:
+            sources = f"{sources} ({_count_repr(self.source_basis.n_atoms, 'atom')})"
+        return f"<{type(self).__name__}: {sources}, {_count_repr(len(self.lead_field.get_dim('sensor')), 'sensor')}, {orientation} orientation, {_count_repr(len(self.noise_channels), 'noise channel')}>"
 
     def fit(
             self,
             data: RegressionData,
             solver: Solver,
             *,
-            cv: CrossValidation | None = None,
+            cv: CrossValidation | Splits | None = None,
             verbose: bool = False,
             compute_explained_variance: bool = False,
     ) -> NCRFFit:
@@ -455,8 +488,12 @@ class NCRFEstimator:
             Solver configuration. A solver with more than one configuration to
             choose from selects one through cross-validation before the final fit.
         cv
-            Cross-validation configuration. Defaults to :class:`CrossValidation`;
-            unused when the solver does not cross-validate.
+            Cross-validation configuration: the folds (their number,
+            or an :class:`eelbrain.Splits` object) and the worker count.
+            An :class:`eelbrain.Splits` object by itself uses its
+            validation splits as the folds with the default worker count.
+            Defaults to :class:`CrossValidation`; unused when the solver does
+            not cross-validate.
         verbose
             If set True prints intermediate values of the cost functions (default ``False``).
         compute_explained_variance
@@ -473,6 +510,8 @@ class NCRFEstimator:
         data = data.whiten(self._forward_for(data.sensor_dim))
         if cv is None:
             cv = CrossValidation()
+        elif isinstance(cv, Splits):
+            cv = CrossValidation(cv)
         solver, cv_results = solver.search(data, cv)
         model, solver_fit = fit_model(data, solver, verbose)
         scores = _score_fit(model, solver_fit, data)
