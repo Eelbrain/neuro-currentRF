@@ -1,10 +1,10 @@
 Changes
 =======
 
-.. _changes-unreleased:
+.. _changes-0-6:
 
-Unreleased
-----------
+0.6
+---
 
 New features
 ^^^^^^^^^^^^
@@ -14,27 +14,6 @@ New features
   :cite:t:`wipf2010robust`, with ``gamma_update='diagonal'`` or ``'scalar'`` on
   :class:`~ncrf.ChampLasso` and :func:`~ncrf.fit_ncrf`. The default, ``'full'``,
   is the unrestricted update.
-
-Behavior changes
-^^^^^^^^^^^^^^^^
-
-- **Champagne updates now prune negligible sources.** After every covariance
-  update, including the default ``gamma_update='full'``, a source whose
-  ``trace(Gamma_i)`` falls below a relative tolerance (about ``2e-14``) of the
-  largest across all sources is set to zero. Since a source's coefficients are
-  proportional to its covariance, a pruned source stays at zero for the rest of
-  the fit. Previously, the ``'full'`` update depended only on each source's own
-  lead field and coefficients. Fits in which a source's covariance falls this far
-  below the strongest one can differ from earlier versions.
-
-.. _changes-0-5:
-
-0.5
----
-
-New features
-^^^^^^^^^^^^
-
 - **Spatial basis.** With ``source_basis_std``, :func:`~ncrf.fit_ncrf` estimates
   the response functions over Gaussian atoms on the source space rather than
   over individual sources, so that the sparsity penalty favors smooth, local
@@ -56,28 +35,62 @@ API changes
 
 - ``mu`` **is now relative to the average error per sample**, and no longer depends
   on the number of trials. To reproduce a result with a ``mu`` coming from ncrf
-  0.4, divide that ``mu`` by the number of trials for ncrf 0.5.
+  0.5, divide that ``mu`` by the number of trials for ncrf 0.6.
   ``mu='auto'`` is unaffected, apart from the numeric values it reports.
 - ``tstop`` **is now exclusive**, as in :func:`eelbrain.boosting`: ``tstart=0,
   tstop=0.5`` at 100 Hz yields 50 lags (0 to 0.49 s) where it used to yield 51.
 - **More flexible cross-validation:** ``n_splits`` also accepts an
   :class:`eelbrain.Splits` object (see :func:`eelbrain.split_data`).
-- **Held-out scores are not comparable with ncrf 0.4.** The default validation
-  windows are slightly longer (5% of each segment, where 0.4 used
-  ``0.05 / 1.05``, i.e., 4.76%), so the cross-validation scores are averages
-  over different held-out samples. This shifts them by an amount that depends
-  on the data, but is nearly the same for every ``mu``.
-  ``validate=0.05 / 1.05`` reproduces the earlier windows to within one sample.
-- **Fit metrics are averages per sample**, in the units of the whitened
-  responses (as is :meth:`~ncrf.NCRF.predict` with ``whitened=True``).
-- **API**: :func:`~ncrf.fit_ncrf` now mirrors :func:`eelbrain.boosting`:
+- :func:`~ncrf.fit_ncrf` now mirrors :func:`eelbrain.boosting`:
   ``stim`` takes a list of trials for each predictor, and a data can be supplied
   through the ``data`` argument as :class:`eelbrain.Dataset`.
-- **Lower-level API:** :meth:`~ncrf.RegressionData.from_data` takes the same
+- :meth:`~ncrf.RegressionData.from_data` takes the same
   input layout as :func:`eelbrain.boosting` and lost its ``stim_is_single``
   argument; ``samples`` and ``timeslice()`` are replaced by ``blocks`` and
   :meth:`~ncrf.RegressionData.subset`; :class:`~ncrf.CrossValidation` takes
   ``splits`` instead of ``n_splits``.
+- :attr:`ncrf.ChampLassoFit.gamma`, like :attr:`ncrf.ChampLassoFit.sigma_b`, is
+  a dictionary keyed by the index of the data segment.
+
+Behavior changes
+^^^^^^^^^^^^^^^^
+
+- **Fit metrics are averages per sample**, in the units of the whitened
+  responses (as is :meth:`~ncrf.NCRF.predict` with ``whitened=True``).
+- **Champagne updates now prune negligible sources.** After every covariance
+  update, including the default ``gamma_update='full'``, a source whose
+  ``trace(Gamma_i)`` falls below a relative tolerance (about ``2e-14``) of the
+  largest across all sources is set to zero. Since a source's coefficients are
+  proportional to its covariance, a pruned source stays at zero for the rest of
+  the fit. Previously, the ``'full'`` update depended only on each source's own
+  lead field and coefficients. Fits in which a source's covariance falls this far
+  below the strongest one can differ from earlier versions.
+- **Held-out scores are not comparable with ncrf 0.5.** The default validation
+  windows are slightly longer (5% of each segment, where 0.5 used
+  ``0.05 / 1.05``, i.e., 4.76%), so the cross-validation scores are averages
+  over different held-out samples. This shifts them by an amount that depends
+  on the data, but is nearly the same for every ``mu``.
+  ``validate=0.05 / 1.05`` reproduces the earlier windows to within one sample.
+- The ``'spectral'`` scale is now the spectral norm of all segments' covariates
+  together per sample (previously, the average of each segment's spectral norm),
+  so that it does not depend on how the data is divided into segments. Its value
+  differs from that of ncrf 0.5, and so does the scale of ``h`` (but not of
+  ``h_scaled``).
+
+Bug fixes
+^^^^^^^^^
+
+- The ncrf version recorded in :attr:`ncrf.NCRFFit.execution_context` is now
+  ``ncrf.__version__``. Previously it came from the installed distribution's
+  metadata, which in an editable install is fixed at installation and does not
+  follow later commits.
+
+.. _changes-0-5:
+
+0.5
+---
+
+.. _changes-0-5-bug-fixes:
 
 Bug fixes
 ^^^^^^^^^
@@ -214,16 +227,13 @@ fitted model is applied to new data (see :doc:`guide`).
   (so they must not be modified in place while it is in use).
 - :attr:`ncrf.NCRF.h_scaled` now also undoes spectral scaling; previously ``h``
   from a post-normalized fit was not in stimulus units. (The direction of the
-  correction was also wrong; see `Bug fixes`_.)
+  correction was also wrong; see :ref:`changes-0-5-bug-fixes`.)
 - Spectral scaling is now also applied to data with a single covariate channel,
   which changes the scale of ``h`` (but not of ``h_scaled``) for such fits. Since
   ``mu`` regularizes coefficients on the covariate scale, values tuned before this
   change are not comparable for those fits.
-- The ``'spectral'`` norm is measured on centered covariates, and it is the
-  spectral norm of all segments' covariates together per sample (previously, the
-  average of each segment's spectral norm), so that it does not depend on how the
-  data is divided into segments. Its value differs from the factor of earlier
-  versions, and so does the scale of ``h`` (but not of ``h_scaled``).
+- The ``'spectral'`` norm is measured on centered covariates, so its value differs
+  slightly from the post-normalization factor of earlier versions.
 - With ``pad_stim=True``, the zero-padded edge rows now represent a raw stimulus
   of 0: normalization subtracts the same constant offset from every covariate
   row, including rows whose lag window extends beyond the data. Previously the
@@ -249,6 +259,4 @@ Implementation
   previously per-source loops over Cython kernels, are vectorized over sources
   with NumPy; the Champagne iterations are about four times faster.
 - :attr:`ncrf.ChampLassoFit.gamma` holds one array of shape
-  ``(n_sources, dc, dc)`` per segment instead of a list of per-source matrices;
-  like :attr:`ncrf.ChampLassoFit.sigma_b`, it is a dictionary keyed by the
-  index of the data segment.
+  ``(n_sources, dc, dc)`` per segment instead of a list of per-source matrices.
