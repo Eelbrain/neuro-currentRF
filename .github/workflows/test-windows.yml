@@ -8,6 +8,11 @@ on:
   pull_request:
     branches: [ "master" ]
 
+# MKL's results otherwise depend on memory alignment and the CPU, so repeating
+# a computation (e.g., after unpickling) is not bit-for-bit reproducible
+env:
+  MKL_CBWR: COMPATIBLE
+
 jobs:
   build-windows-latest:
     runs-on: windows-latest
