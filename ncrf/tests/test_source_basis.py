@@ -15,8 +15,8 @@ from ncrf.tests.fetch import load, surface_source_space
 
 #: Kernel width small enough that every atom covers only its own center, i.e. the basis is the identity.
 TINY_STD = 1e-5
-#: Regularization of the fits on the 2 trials of the test data (see ``test_ncrf.MU``).
-MU = 0.0019444 / 2
+#: Regularization of the fits on the 2 trials of the test data (see ``test_ncrf.ALPHA``).
+ALPHA = 0.0019444 / 2
 
 
 @pytest.fixture(scope='module')
@@ -316,7 +316,7 @@ def test_fit_identity_basis(lead_field, volume):
     meg = load('meg').sub(time=(0, 5))
     stim = load('stim').sub(time=(0, 5))
     emptyroom = load('emptyroom')
-    kwargs = dict(tstop=0.2, scale='l1', mu=MU, n_iter=2, n_iterc=2, n_iterf=5, compute_explained_variance=True)
+    kwargs = dict(tstop=0.2, scale='l1', alpha=ALPHA, n_iter=2, n_iterc=2, n_iterf=5, compute_explained_variance=True)
 
     result = fit_ncrf(meg, stim, lead_field, emptyroom, **kwargs)
     result_identity = fit_ncrf(meg, stim, lead_field, emptyroom, source_basis_std=TINY_STD, **kwargs)
@@ -333,7 +333,7 @@ def test_fit_source_basis(lead_field, volume):
     stim = load('stim').sub(time=(0, 5))
     emptyroom = load('emptyroom')
 
-    result = fit_ncrf(meg, stim, lead_field, emptyroom, tstop=0.2, scale='l1', mu=MU, n_iter=2, n_iterc=2, n_iterf=5, source_basis_std=0.006, source_basis_stride=2, compute_explained_variance=True)
+    result = fit_ncrf(meg, stim, lead_field, emptyroom, tstop=0.2, scale='l1', alpha=ALPHA, n_iter=2, n_iterc=2, n_iterf=5, source_basis_std=0.006, source_basis_stride=2, compute_explained_variance=True)
     model = result.model
     forward = model.forward
     basis = forward.source_basis
