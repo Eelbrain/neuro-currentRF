@@ -55,6 +55,14 @@ API changes
 Behavior changes
 ^^^^^^^^^^^^^^^^
 
+- **:attr:`ncrf.NCRF.h` is now in original stimulus units.** The response
+  function formerly available as ``h_scaled``, with the covariate normalization
+  undone, is now :attr:`~ncrf.NCRF.h`, the one to interpret. The response
+  function in units of the normalized covariates, formerly ``h``, is now
+  :attr:`~ncrf.NCRF.h_normalized`. ``h_scaled`` remains as a deprecated alias
+  for ``h``. Code that reads ``h`` from a fit with ``scale`` other than ``None``
+  now gets values in different units; use ``h_normalized`` for the previous
+  values.
 - **Fit metrics are averages per sample**, in the units of the whitened
   responses (as is :meth:`~ncrf.NCRF.predict` with ``whitened=True``).
 - **Champagne updates now prune negligible sources.** After every covariance
