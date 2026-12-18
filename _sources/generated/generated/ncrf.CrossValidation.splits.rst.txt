@@ -1,0 +1,6 @@
+ncrf.CrossValidation.splits
+===========================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: CrossValidation.splits

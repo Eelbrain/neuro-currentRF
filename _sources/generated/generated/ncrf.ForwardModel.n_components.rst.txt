@@ -1,0 +1,6 @@
+ncrf.ForwardModel.n\_components
+===============================
+
+.. currentmodule:: ncrf
+
+.. autoproperty:: ForwardModel.n_components

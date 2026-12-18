@@ -1,0 +1,6 @@
+ncrf.SourceBasis.equals
+=======================
+
+.. currentmodule:: ncrf
+
+.. automethod:: SourceBasis.equals

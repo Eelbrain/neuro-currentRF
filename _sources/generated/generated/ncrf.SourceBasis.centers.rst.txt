@@ -1,0 +1,6 @@
+ncrf.SourceBasis.centers
+========================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: SourceBasis.centers

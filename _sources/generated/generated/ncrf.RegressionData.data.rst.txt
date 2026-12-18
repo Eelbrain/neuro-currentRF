@@ -1,0 +1,6 @@
+ncrf.RegressionData.data
+========================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: RegressionData.data

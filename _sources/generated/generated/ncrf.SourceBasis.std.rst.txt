@@ -1,0 +1,6 @@
+ncrf.SourceBasis.std
+====================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: SourceBasis.std

@@ -1,0 +1,6 @@
+ncrf.SourceBasis.reduce
+=======================
+
+.. currentmodule:: ncrf
+
+.. automethod:: SourceBasis.reduce

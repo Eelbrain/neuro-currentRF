@@ -1,0 +1,6 @@
+ncrf.TRFDesign.from\_data
+=========================
+
+.. currentmodule:: ncrf
+
+.. automethod:: TRFDesign.from_data

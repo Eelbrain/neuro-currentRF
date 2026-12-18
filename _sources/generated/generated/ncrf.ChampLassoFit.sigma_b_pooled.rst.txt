@@ -1,0 +1,6 @@
+ncrf.ChampLassoFit.sigma\_b\_pooled
+===================================
+
+.. currentmodule:: ncrf
+
+.. autoproperty:: ChampLassoFit.sigma_b_pooled

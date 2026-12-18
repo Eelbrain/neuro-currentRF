@@ -1,0 +1,6 @@
+ncrf.RegressionData.subset
+==========================
+
+.. currentmodule:: ncrf
+
+.. automethod:: RegressionData.subset

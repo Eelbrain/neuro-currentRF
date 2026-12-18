@@ -1,0 +1,6 @@
+ncrf.ChampLassoFit.n\_samples
+=============================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: ChampLassoFit.n_samples

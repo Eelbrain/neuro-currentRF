@@ -1,0 +1,6 @@
+ncrf.SourceBasis.n\_atoms
+=========================
+
+.. currentmodule:: ncrf
+
+.. autoproperty:: SourceBasis.n_atoms

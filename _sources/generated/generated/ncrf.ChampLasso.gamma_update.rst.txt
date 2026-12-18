@@ -1,0 +1,6 @@
+ncrf.ChampLasso.gamma\_update
+=============================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: ChampLasso.gamma_update

@@ -1,0 +1,6 @@
+ncrf.ForwardModel.expand
+========================
+
+.. currentmodule:: ncrf
+
+.. automethod:: ForwardModel.expand

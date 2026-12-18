@@ -1,0 +1,6 @@
+ncrf.SourceBasis.scaling
+========================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: SourceBasis.scaling

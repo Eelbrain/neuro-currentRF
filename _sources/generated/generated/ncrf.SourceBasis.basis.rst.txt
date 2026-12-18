@@ -1,0 +1,6 @@
+ncrf.SourceBasis.basis
+======================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: SourceBasis.basis

@@ -1,0 +1,37 @@
+﻿ncrf.ChampLassoFit
+==================
+
+.. currentmodule:: ncrf
+
+.. autoclass:: ChampLassoFit
+
+
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :toctree: generated
+
+
+   ~ChampLassoFit.score
+
+
+
+
+
+
+.. rubric:: Attributes
+
+.. autosummary::
+   :toctree: generated
+
+
+   ~ChampLassoFit.sigma_b_pooled
+   ~ChampLassoFit.history
+   ~ChampLassoFit.gamma
+   ~ChampLassoFit.sigma_b
+   ~ChampLassoFit.n_samples
+   ~ChampLassoFit.theta
+

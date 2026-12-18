@@ -1,0 +1,6 @@
+ncrf.TRFDesign.blocks
+=====================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: TRFDesign.blocks

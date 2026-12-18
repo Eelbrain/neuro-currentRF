@@ -1,0 +1,6 @@
+ncrf.NCRFEstimator.source\_basis
+================================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: NCRFEstimator.source_basis

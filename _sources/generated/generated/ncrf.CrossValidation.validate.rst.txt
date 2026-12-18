@@ -1,0 +1,6 @@
+ncrf.CrossValidation.validate
+=============================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: CrossValidation.validate

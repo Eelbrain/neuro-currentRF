@@ -1,0 +1,6 @@
+ncrf.RegressionData.segment\_n\_samples
+=======================================
+
+.. currentmodule:: ncrf
+
+.. autoproperty:: RegressionData.segment_n_samples

@@ -1,0 +1,6 @@
+ncrf.SourceBasis.stride
+=======================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: SourceBasis.stride

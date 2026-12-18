@@ -1,0 +1,6 @@
+ncrf.RegressionData.blocks
+==========================
+
+.. currentmodule:: ncrf
+
+.. autoattribute:: RegressionData.blocks

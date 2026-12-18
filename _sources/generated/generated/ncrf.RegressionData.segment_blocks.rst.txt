@@ -1,0 +1,6 @@
+ncrf.RegressionData.segment\_blocks
+===================================
+
+.. currentmodule:: ncrf
+
+.. autoproperty:: RegressionData.segment_blocks
