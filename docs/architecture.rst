@@ -102,7 +102,7 @@ object as ``cv`` (or as ``CrossValidation(splits=...)`` to also set the worker
 count). With any scheme, the training data stops (and resumes) one TRF length
 minus one sample before (and after) the held-out data, so that no predictor
 sample enters the lag windows of both training and held-out samples.
-:class:`~ncrf.ChampLasso` uses it to score its ``mu`` grid, extend the
+:class:`~ncrf.ChampLasso` uses it to score its ``alpha`` grid, extend the
 grid when the winner is on a boundary, and apply the estimation-stability
 criterion. The estimator then fits the selected configuration on all of the data.
 
@@ -127,14 +127,14 @@ controlled independently::
         tstop=1.0,
     )
     estimator = NCRFEstimator.from_lead_field(lead_field, noise_covariance)
-    solver = ChampLasso(mu="auto", n_iter=30, n_iterc=10, n_iterf=100)
+    solver = ChampLasso(alpha="auto", n_iter=30, n_iterc=10, n_iterf=100)
     result = estimator.fit(
         data,
         solver,
         cv=CrossValidation(splits=3),
     )
 
-With a numeric ``mu``, :class:`~ncrf.ChampLasso` exposes a single candidate and
+With a numeric ``alpha``, :class:`~ncrf.ChampLasso` exposes a single candidate and
 the cross-validation step is skipped.
 
 Model and fit report

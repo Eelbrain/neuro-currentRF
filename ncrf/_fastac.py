@@ -121,14 +121,14 @@ class Fasta:
     Use
     ---
     Solve following least square problem using fastapy
-                :math:`\\min  .5||Ax-b||^2 + \\mu*\|x\|_1`
+                :math:`\\min  .5||Ax-b||^2 + \\alpha*\|x\|_1`
     Create function handles
     >>> def f(x): return 0.5 * linalg.norm(np.dot(A, x) - b, 2)**2  # f(x) = .5||Ax-b||^2
     >>> def gradf(x): return np.dot(A.T, np.dot(A, x) - b)  # gradient of f(x)
-    >>> def g(x): return mu * linalg.norm(x, 1)  # mu|x|
-    >>> def proxg(x, t): return shrink(x, mu*t)
-    >>> def shrink(x, mu): return np.multiply(np.sign(x), np.maximum(np.abs(x) - mu, 0)) #proxg(z,t) = sign(x)*max(
-    |x|-mu,0)
+    >>> def g(x): return alpha * linalg.norm(x, 1)  # alpha|x|
+    >>> def proxg(x, t): return shrink(x, alpha*t)
+    >>> def shrink(x, alpha): return np.multiply(np.sign(x), np.maximum(np.abs(x) - alpha, 0)) #proxg(z,t) = sign(x)*max(
+    |x|-alpha,0)
     Create FASTA instance
     >>> lsq = Fasta(f, g, gradf, proxg)
     Call solver

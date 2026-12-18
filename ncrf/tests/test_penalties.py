@@ -24,10 +24,10 @@ def test_proximal_operators():
     rng = np.random.RandomState(0)
     x = rng.normal(size=(6, 4))
     grad = rng.normal(size=(6, 4))
-    mu, tau = 0.1, 0.5
+    alpha, tau = 0.1, 0.5
     for penalty, prox in [
-        (lambda v: g(v, mu), lambda v, t: shrink(v, mu * t)),
-        (lambda v: g_group(v, mu), lambda v, t: proxg_group(v, mu * t)),
+        (lambda v: g(v, alpha), lambda v, t: shrink(v, alpha * t)),
+        (lambda v: g_group(v, alpha), lambda v, t: proxg_group(v, alpha * t)),
     ]:
         fasta = Fasta(lambda v: 0.5 * (v ** 2).sum(), penalty, None, prox, beta=0.5)
         z, _, sg, _, _ = fasta._update_coefs(x, tau, grad, np.inf)

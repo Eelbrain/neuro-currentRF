@@ -1,1 +1,7 @@
+# Normalize line endings: store text files with LF in the repository
+* text=auto eol=lf
+
+# Windows batch files need CRLF
+*.bat text eol=crlf
+
 .git_archival.txt  export-subst

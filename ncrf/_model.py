@@ -596,7 +596,7 @@ class NCRFFit:
     -----
     Cross-validation scores are retained when the solver's search cross-validates,
     and are summarized by :meth:`cv_info`. The configuration the search settled on
-    is :attr:`solver` itself (for ChampLasso, ``solver.mu``).
+    is :attr:`solver` itself (for ChampLasso, ``solver.alpha``).
     """
 
     def __init__(
@@ -628,5 +628,5 @@ class NCRFFit:
     def cv_info(self) -> fmtxt.Table:
         """Summarize stored cross-validation scores in a table."""
         if not self._cv_results:
-            raise ValueError("No cross-validation results; use a solver that searches over several configurations, such as ChampLasso(mu='auto').")
+            raise ValueError("No cross-validation results; use a solver that searches over several configurations, such as ChampLasso(alpha='auto').")
         return self.solver.cv_table(self._cv_results)

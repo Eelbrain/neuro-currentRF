@@ -152,11 +152,11 @@ p = eelbrain.plot.Scatter(
 ###############################################################################
 # NCRF estimation
 # ---------------
-# As in the other examples, we use a fixed regularization parameter (``mu``)
-# and fewer iterations than recommended, to speed up estimation. Here, ``mu``
-# is one of the candidates that ``mu='auto'`` cross-validates for the model
+# As in the other examples, we use a fixed regularization parameter (``alpha``)
+# and fewer iterations than recommended, to speed up estimation. Here, ``alpha``
+# is one of the candidates that ``alpha='auto'`` cross-validates for the model
 # with the source basis, the largest one that still leaves a response. Since
-# the basis changes the lead field that the solver sees, values of ``mu``
+# the basis changes the lead field that the solver sees, values of ``alpha``
 # determined without it do not carry over.
 
 # To speed up the example, we cache the NCRF
@@ -166,7 +166,7 @@ if ncrf_file.exists():
 else:
     result = fit_ncrf(
         meg, [stim1, stim2], lf, noise_cov, tstart=0, tstop=0.5,
-        mu=0.00017123633556392407, n_iter=5,
+        alpha=0.00017123633556392407, n_iter=5,
         source_basis_std=0.004,
     )
     eelbrain.save.pickle(result, ncrf_file)

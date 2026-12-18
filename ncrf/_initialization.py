@@ -17,7 +17,38 @@ def find_mu(
         tol: float = 1e-8,
         max_iter: int = 1000,
 ) -> float:
-    """Solve for the empirical-Bayes noise parameter used in initialization."""
+    """Choose the Tikhonov weight of the initial estimate by the discrepancy principle.
+
+    The initial estimate is the Tikhonov (minimum-norm) solution in the SVD basis
+    of the whitened lead field, with prior source variance ``mu`` (regularization
+    ``1 / mu``). Its residual along singular vector ``i`` is
+    ``y_i / (1 + mu * s_i ** 2)``, and ``mu`` is found by Newton's method such
+    that the total squared residual equals ``eta`` times its expected value under
+    whitened (unit-variance) noise, ``y.size``. This ``mu`` only initializes the
+    source covariance; it is unrelated to the sparsity weight
+    :attr:`ChampLasso.alpha <ncrf.ChampLasso.alpha>`.
+
+    Parameters
+    ----------
+    s
+        Singular values of the whitened lead field.
+    y
+        Whitened data projected onto the left singular vectors,
+        ``(n_components, n_times)``.
+    eta
+        Target ratio of the residual power to the expected noise power
+        (``1`` matches the residual to the noise level).
+    tol
+        Relative tolerance on the Newton step.
+    max_iter
+        Maximum number of Newton iterations.
+
+    Returns
+    -------
+    mu
+        Prior source variance; ``0`` when even the zero estimate leaves less
+        residual than the target.
+    """
     logger = logging.getLogger(__name__)
     e = s ** 2
     z = y ** 2

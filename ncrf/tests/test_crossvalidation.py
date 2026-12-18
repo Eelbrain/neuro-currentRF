@@ -12,8 +12,8 @@ import ncrf._model
 from ncrf._solvers import champ_lasso
 
 
-def _cv_result(mu, *, cross_fit=0.0, es=0.0, l2_error=0.0):
-    return cv.CVResult(ChampLasso(mu=mu), {
+def _cv_result(alpha, *, cross_fit=0.0, es=0.0, l2_error=0.0):
+    return cv.CVResult(ChampLasso(alpha=alpha), {
         'cross_fit': cross_fit,
         'estimation_stability': es,
         'l2_error': l2_error,
@@ -192,18 +192,18 @@ def test_held_out_data_without_lag_window(monkeypatch):
 
     monkeypatch.setattr(cv, 'Pool', pool)
     with pytest.raises(ValueError, match="fold 2: none of its held-out samples"):
-        crossvalidate(data, (ChampLasso(mu=0.1), ChampLasso(mu=0.2)), CrossValidation(splits, n_workers=2))
+        crossvalidate(data, (ChampLasso(alpha=0.1), ChampLasso(alpha=0.2)), CrossValidation(splits, n_workers=2))
 
     # mu='auto' checks the folds before the solve that derives its grid
     def auto_candidates(self, forward, data):
-        raise AssertionError("mu grid derived")
+        raise AssertionError("alpha grid derived")
 
     monkeypatch.setattr(ChampLasso, 'auto_candidates', auto_candidates)
     with pytest.raises(ValueError, match="fold 2: none of its held-out samples"):
-        ChampLasso(mu='auto').search(data, cv_splits)
-    # an invalid mu is reported as such, not as a problem with the folds
-    with pytest.raises(ValueError, match="mu='autp'"):
-        ChampLasso(mu='autp').search(data, cv_splits)
+        ChampLasso(alpha='auto').search(data, cv_splits)
+    # an invalid lpah is reported as such, not as a problem with the folds
+    with pytest.raises(ValueError, match="alpha='autp'"):
+        ChampLasso(alpha='autp').search(data, cv_splits)
 
 
 def test_cross_validation_rejects_invalid_splits():
@@ -246,14 +246,14 @@ def test_crossvalidate(monkeypatch):
     monkeypatch.setattr(cv, 'compute_es_metric', lambda models, full_data: 4.0)
     model = Mock()
     solver_fit = Mock()
-    solver = ChampLasso(mu=0.1, tol=1e-5)
+    solver = ChampLasso(alpha=0.1, tol=1e-5)
     fit_model = Mock(return_value=(model, solver_fit))
     score_fit = Mock(return_value={'cross_fit': 1.0, 'weighted_l2_error': 2.0, 'l2_error': 3.0, 'explained_variance': 0.5})
     monkeypatch.setattr(ncrf._model, 'fit_model', fit_model)
     monkeypatch.setattr(ncrf._model, '_score_fit', score_fit)
     result = cv._score_candidate(Mock(), [(train_data, test_data)], solver)
     fold_solver = fit_model.call_args.args[1]
-    assert fold_solver.mu == 0.1
+    assert fold_solver.alpha == 0.1
     assert fold_solver.tol == solver.tol
     assert not fold_solver.store
     fit_model.assert_called_once_with(train_data, fold_solver)
@@ -272,18 +272,18 @@ def test_crossvalidate(monkeypatch):
     monkeypatch.setattr(cv, 'tqdm', lambda **kwargs: progress)
     monkeypatch.setattr(cv, '_fold_ranges', lambda data, cv: [])
     monkeypatch.setattr(cv, '_make_folds', lambda data, fold_ranges: [])
-    monkeypatch.setattr(cv, '_score_candidate', lambda data, folds, solver: _cv_result(solver.mu))
-    candidates = tuple(ChampLasso(mu=mu) for mu in (0.1, 0.2, 0.3))
+    monkeypatch.setattr(cv, '_score_candidate', lambda data, folds, solver: _cv_result(solver.alpha))
+    candidates = tuple(ChampLasso(alpha=alpha) for alpha in (0.1, 0.2, 0.3))
     results = crossvalidate(object(), candidates, CrossValidation(splits=2, n_workers=0))
-    assert [result.solver.mu for result in results] == [0.1, 0.2, 0.3]
+    assert [result.solver.alpha for result in results] == [0.1, 0.2, 0.3]
     assert progress.updates == [1, 1, 1]
     assert progress.closed
 
     # a worker's error propagates, and the progress bar is closed
     def score_candidate(data, folds, solver):
-        if solver.mu == 0.2:
+        if solver.alpha == 0.2:
             raise RuntimeError("worker failed")
-        return _cv_result(solver.mu)
+        return _cv_result(solver.alpha)
 
     progress = _Progress()
     monkeypatch.setattr(cv, 'Pool', _InlinePool)
@@ -295,15 +295,15 @@ def test_crossvalidate(monkeypatch):
 
 
 def test_search(monkeypatch):
-    """ChampLasso.search() cross-validates the mu grid, extends it at the boundary, and selects by cross-fit or estimation stability."""
+    """ChampLasso.search() cross-validates the alpha grid, extends it at the boundary, and selects by cross-fit or estimation stability."""
     # the grid is extended beyond a boundary winner, by a decade in 3 steps
-    champ = ChampLasso(mu=0.1)
-    mus = (0.1, 0.2, 0.3)
-    left = champ._extend_grid([_cv_result(mu, cross_fit=mu) for mu in mus])
-    right = champ._extend_grid([_cv_result(mu, cross_fit=-mu) for mu in mus])
-    interior = champ._extend_grid([_cv_result(mu, cross_fit=abs(mu - 0.2)) for mu in mus])
-    np.testing.assert_allclose([solver.mu for solver in left], np.logspace(-2, -1, 4)[:-1])
-    np.testing.assert_allclose([solver.mu for solver in right], np.logspace(np.log10(0.3), np.log10(3), 4)[1:])
+    champ = ChampLasso(alpha=0.1)
+    alphas = (0.1, 0.2, 0.3)
+    left = champ._extend_grid([_cv_result(alpha, cross_fit=alpha) for alpha in alphas])
+    right = champ._extend_grid([_cv_result(alpha, cross_fit=-alpha) for alpha in alphas])
+    interior = champ._extend_grid([_cv_result(alpha, cross_fit=abs(alpha - 0.2)) for alpha in alphas])
+    np.testing.assert_allclose([solver.alpha for solver in left], np.logspace(-2, -1, 4)[:-1])
+    np.testing.assert_allclose([solver.alpha for solver in right], np.logspace(np.log10(0.3), np.log10(3), 4)[1:])
     assert interior == ()
 
     # estimation stability selects its first local minimum above the cross-fit winner
@@ -313,21 +313,21 @@ def test_search(monkeypatch):
         _cv_result(0.3, es=2.0),
         _cv_result(0.4, es=3.0),
     ]
-    assert champ_lasso._select_es_solver(results, 0.2).mu == 0.3
+    assert champ_lasso._select_es_solver(results, 0.2).alpha == 0.3
     assert champ_lasso._select_es_solver(results, 0.4) is None
 
     # a single candidate is not cross-validated
     crossvalidate = Mock()
     monkeypatch.setattr(champ_lasso, 'crossvalidate', crossvalidate)
-    solver, cv_results = ChampLasso(mu=0.1).search(Mock(), None)
-    assert (solver.mu, cv_results) == (0.1, [])
+    solver, cv_results = ChampLasso(alpha=0.1).search(Mock(), None)
+    assert (solver.alpha, cv_results) == (0.1, [])
     crossvalidate.assert_not_called()
 
     # the boundary extension follows the cross-fit winner, not the ES selection
-    mus = (0.1, 0.2, 0.3, 0.4)
-    extension = [float(mu) for mu in np.logspace(-2, -1, 4)[:-1]]
-    # cross-fit selects the smallest mu, while ES would select an interior candidate
-    scores = {  # mu: (cross_fit, estimation_stability)
+    alphas = (0.1, 0.2, 0.3, 0.4)
+    extension = [float(alpha) for alpha in np.logspace(-2, -1, 4)[:-1]]
+    # cross-fit selects the smallest alpha, while ES would select an interior candidate
+    scores = {  # alpha: (cross_fit, estimation_stability)
         0.1: (1.0, 5.0),
         0.2: (2.0, 4.0),
         0.3: (3.0, 2.0),
@@ -342,15 +342,15 @@ def test_search(monkeypatch):
 
     def crossvalidate(called_data, candidates, called_cv):
         assert (called_data, called_cv) == (data, cv_config)
-        calls.append([solver.mu for solver in candidates])
-        return [_cv_result(solver.mu, cross_fit=scores[solver.mu][0], es=scores[solver.mu][1]) for solver in candidates]
+        calls.append([solver.alpha for solver in candidates])
+        return [_cv_result(solver.alpha, cross_fit=scores[solver.alpha][0], es=scores[solver.alpha][1]) for solver in candidates]
 
     monkeypatch.setattr(champ_lasso, 'crossvalidate', crossvalidate)
-    solver, returned_results = ChampLasso(mu=mus, use_es=True).search(data, cv_config)
-    assert calls == [list(mus), extension]
+    solver, returned_results = ChampLasso(alpha=alphas, use_es=True).search(data, cv_config)
+    assert calls == [list(alphas), extension]
     # ES minimum above the extended cross-fit winner (extension[1]), not the 0.3 of the truncated grid
-    assert solver.mu == extension[2]
-    assert [result.solver.mu for result in returned_results] == [*mus, *extension]
+    assert solver.alpha == extension[2]
+    assert [result.solver.alpha for result in returned_results] == [*alphas, *extension]
 
     # the ES selection does not depend on the order of the results
     results = [
@@ -360,7 +360,7 @@ def test_search(monkeypatch):
         _cv_result(0.2, es=4.0, cross_fit=1.0),
     ]
     monkeypatch.setattr(champ_lasso, 'crossvalidate', lambda *args: results.copy())
-    solver, returned_results = ChampLasso(mu=(0.1, 0.2, 0.3, 0.4), use_es=True).search(Mock(), None)
-    assert solver.mu == 0.3
+    solver, returned_results = ChampLasso(alpha=(0.1, 0.2, 0.3, 0.4), use_es=True).search(Mock(), None)
+    assert solver.alpha == 0.3
     assert returned_results == results
     assert '0.30000*' in str(solver.cv_table(returned_results))

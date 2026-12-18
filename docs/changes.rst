@@ -33,6 +33,12 @@ New features
 API changes
 ^^^^^^^^^^^
 
+- **The regularization parameter is now** ``alpha``, following scikit-learn,
+  instead of ``mu``: ``fit_ncrf(alpha=...)``, ``ChampLasso(alpha=...)`` and
+  ``result.solver.alpha``. The ``'l2/mu'`` selection criterion is now
+  ``'l2/alpha'``. There is no deprecation period: ``mu=`` raises a
+  ``TypeError``, and fits pickled with an earlier version raise an error on
+  loading; load them with the ncrf version that created them.
 - ``mu`` **is now relative to the average error per sample**, and no longer depends
   on the number of trials. To reproduce a result with a ``mu`` coming from ncrf
   0.5, divide that ``mu`` by the number of trials for ncrf 0.6.

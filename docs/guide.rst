@@ -12,7 +12,7 @@ regularization value when needed, and returns a structured fit report::
         stim,
         lead_field,
         noise,
-        mu="auto",
+        alpha="auto",
         tstop=1.0,
         n_splits=3,
     )
