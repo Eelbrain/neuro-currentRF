@@ -402,12 +402,12 @@ def test_champ_lasso_segments():
     assert pickle.loads(pickle.dumps(fit)).n_samples == {0: 150, 1: 50}
 
     # cross-validation that holds out whole segments (split='case')
-    solver = champ_lasso.ChampLasso(mu=0.1, n_iter=1, n_iterc=1, n_iterf=2)
+    solver = champ_lasso.ChampLasso(alpha=0.1, n_iter=1, n_iterc=1, n_iterf=2)
     # the fit records its training samples per segment
     fit = solver.solve(data.forward, data.subset([[0, 200], [300, 400]]))
     assert fit.n_samples == {0: 196, 1: 100}
     splits = split_data(data.data.segments, partitions=3, split='case', test=0)
-    results = champ_lasso.crossvalidate(data, [solver, replace(solver, mu=0.2)], CrossValidation(splits, n_workers=0))
+    results = champ_lasso.crossvalidate(data, [solver, replace(solver, alpha=0.2)], CrossValidation(splits, n_workers=0))
     assert len(results) == 2
     for result in results:
         assert np.isfinite(result.scores['cross_fit'])
